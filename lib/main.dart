@@ -63,20 +63,27 @@ class SilentHome extends StatefulWidget {
 }
 
 class _SilentHomeState extends State<SilentHome> {
-  final List<String> _editions = [
-    'مصحف المدينة ١٤٢٩هـ (ينتهي على آية - أساسي)',
-    'مصحف المدينة ١٤٢٩هـ (آيات ممتدة بين الصفحات)',
-    'مصحف قالون عن نافع (المعتمد في ليبيا)',
-  ];
+  final Map<String, String> _editionIds = {
+    'مصحف المدينة ١٤٢٩هـ (حفص - ينتهي على آية)': 'uthmani',
+    'مصحف المدينة (حفص - آيات ممتدة بين الصفحات)': 'uthmani_simple',
+    'مصحف قالون عن نافع (المعتمد في ليبيا)': 'qaloon',
+  };
+
   final Map<String, String> _reciterPaths = {
     'محمود خليل الحصري (المعلم - حفص)': 'Husary_Muallim_128kbps',
     'محمد صديق المنشاوي (حفص)': 'Minshawy_Murattal_128kbps',
     'الشيخ الدوكالي محمد العالم (قالون)': 'Ad-Dukali_Muhammad_Al-Alam_128kbps',
   };
 
-  String _edition = 'مصحف المدينة ١٤٢٩هـ (ينتهي على آية - أساسي)';
+  String _edition = 'مصحف المدينة ١٤٢٩هـ (حفص - ينتهي على آية)';
   String _reciter = 'محمود خليل الحصري (المعلم - حفص)';
   String _apiKey = '';
+  int _currentPage = 562; // سورة الملك
+  String _surahName = 'سورة الملك';
+  bool _loadingPage = true;
+  bool _downloadingFull = false;
+  int _downloadedCount = 0;
+
   bool _reciting = false;
   bool _tajweed = false;
   bool _isPlayingAudio = false;
@@ -86,51 +93,44 @@ class _SilentHomeState extends State<SilentHome> {
   final Set<int> _hintedIndices = {};
   int _qiyam = 0;
   String? _hint;
-  int? _playingAyahNumber;
+  String? _playingAyahKey;
+
   Timer? _silenceTimer;
   Timer? _chunkTimer;
   final AudioRecorder _rec = AudioRecorder();
   final AudioPlayer _player = AudioPlayer();
 
-  final List<Map<String, dynamic>> _lines = [
-    {'ayah': 1, 'text': 'بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ'},
-    {'ayah': 1, 'text': 'تَبَـٰرَكَ ٱلَّذِى بِيَدِهِ ٱلْمُلْكُ وَهُوَ عَلَىٰ كُلِّ شَىْءٍ قَدِيرٌ ﴿١﴾'},
-    {'ayah': 2, 'text': 'ٱلَّذِى خَلَقَ ٱلْمَوْتَ وَٱلْحَيَوٰةَ لِيَبْلُوَكُمْ أَيُّكُمْ أَحْسَنُ عَمَلًا ۚ وَهُوَ'},
-    {'ayah': 2, 'text': 'ٱلْعَزِيزُ ٱلْغَفُورُ ﴿٢﴾ ٱلَّذِى خَلَقَ سَبْعَ سَمَـٰوَٰتٍ طِبَاقًا ۖ مَّا تَرَىٰ'},
-    {'ayah': 3, 'text': 'فِى خَلْقِ ٱلرَّحْمَـٰنِ مِن تَفَـٰوُتٍ ۖ فَٱرْجِعِ ٱلْبَصَرَ هَلْ تَرَىٰ مِن فُطُورٍ ﴿٣﴾'},
-    {'ayah': 4, 'text': 'ثُمَّ ٱرْجِعِ ٱلْبَصَرَ كَرَّتَيْنِ يَنقَلِبْ إِلَيْكَ ٱلْبَصَرُ خَاسِئًا وَهُوَ حَسِيرٌ ﴿٤﴾'},
-    {'ayah': 5, 'text': 'وَلَقَدْ زَيَّنَّا ٱلسَّمَآءَ ٱلدُّنْيَا بِمَصَـٰبِيحَ وَجَعَلْنَـٰهَا رُجُومًا لِّلشَّيَـٰطِينِ ۖ'},
-    {'ayah': 5, 'text': 'وَأَعْتَدْنَا لَهُمْ عَذَابَ ٱلسَّعِيرِ ﴿٥﴾ وَلِلَّذِينَ كَفَرُوا۟ بِرَبِّهِمْ عَذَابُ'},
-    {'ayah': 6, 'text': 'جَهَنَّمَ ۖ وَبِئْسَ ٱلْمَصِيرُ ﴿٦﴾ إِذَآ أُلْقُوا۟ فِيهَا سَمِعُوا۟ لَهَا شَهِيقًا وَهِىَ'},
-    {'ayah': 7, 'text': 'تَفُورُ ﴿٧﴾ تَكَادُ تَمَيَّزُ مِنَ ٱلْغَيْظِ ۖ كُلَّمَآ أُلْقِىَ فِيهَا فَوْجٌ سَأَلَهُمْ'},
-    {'ayah': 8, 'text': 'خَزَنَتُهَآ أَلَمْ يَأْتِكُمْ نَذِيرٌ ﴿٨﴾ قَالُوا۟ بَلَىٰ قَدْ جَآءَنَا نَذِيرٌ فَكَذَّبْنَا'},
-    {'ayah': 9, 'text': 'وَقُلْنَا مَا نَزَّلَ ٱللَّهُ مِن شَىْءٍ إِنْ أَنتُمْ إِلَّا فِى ضَلَـٰلٍ كَبِيرٍ ﴿٩﴾'},
-    {'ayah': 10, 'text': 'وَقَالُوا۟ لَوْ كُنَّا نَسْمَعُ أَوْ نَعْقِلُ مَا كُنَّا فِىٓ أَصْحَـٰبِ ٱلسَّعِيرِ ﴿١٠﴾'},
-    {'ayah': 11, 'text': 'فَٱعْتَرَفُوا۟ بِذَنۢبِهِمْ فَسُحْقًا لِّأَصْحَـٰبِ ٱلسَّعِيرِ ﴿١١﴾ إِنَّ ٱلَّذِينَ يَخْشَوْنَ'},
-    {'ayah': 12, 'text': 'رَبَّهُم بِٱلْغَيْبِ لَهُم مَّغْفِرَةٌ وَأَجْرٌ كَبِيرٌ ﴿١٢﴾'},
-  ];
-
-  late final List<String> _words = _lines.map((e) => e['text'] as String).join(' ').split(' ');
+  List<Map<String, dynamic>> _lines = [];
+  List<String> _words = [];
 
   @override
   void initState() {
     super.initState();
-    SharedPreferences.getInstance().then((p) {
-      setState(() {
-        _apiKey = p.getString('key') ?? '';
-        _qiyam = p.getInt('qiyam') ?? 0;
-      });
-    });
+    _initData();
     _player.onPlayerComplete.listen((_) {
-      if (_repeatAyah && _playingAyahNumber != null) {
-        _playAyahAudio(_playingAyahNumber!);
+      if (_repeatAyah && _playingAyahKey != null) {
+        _playAyahAudio(_playingAyahKey!);
       } else {
         setState(() {
           _isPlayingAudio = false;
-          _playingAyahNumber = null;
+          _playingAyahKey = null;
         });
       }
     });
+  }
+
+  Future<void> _initData() async {
+    final p = await SharedPreferences.getInstance();
+    setState(() {
+      _apiKey = p.getString('key') ?? '';
+      _qiyam = p.getInt('qiyam') ?? 0;
+      _currentPage = p.getInt('last_page') ?? 562;
+      final savedEd = p.getString('edition');
+      if (savedEd != null && _editionIds.containsKey(savedEd)) {
+        _edition = savedEd;
+      }
+    });
+    await _loadPage(_currentPage);
   }
 
   @override
@@ -145,6 +145,146 @@ class _SilentHomeState extends State<SilentHome> {
   Future<void> _saveQiyam() async {
     final p = await SharedPreferences.getInstance();
     await p.setInt('qiyam', _qiyam);
+  }
+
+  String _toArabicDigits(int n) {
+    const digits = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
+    return n.toString().split('').map((c) => digits[int.parse(c)]).join();
+  }
+
+  Future<File> _getPageFile(int page, String edCode) async {
+    final dir = await getApplicationDocumentsDirectory();
+    final folder = Directory('${dir.path}/mushaf_$edCode');
+    if (!await folder.exists()) await folder.create(recursive: true);
+    return File('${folder.path}/page_$page.json');
+  }
+
+  Future<void> _loadPage(int page) async {
+    if (page < 1 || page > 604) return;
+    setState(() {
+      _loadingPage = true;
+      _currentPage = page;
+      _reciting = false;
+      _revealed = 0;
+      _wrongIndices.clear();
+      _hintedIndices.clear();
+      _hint = null;
+    });
+    final p = await SharedPreferences.getInstance();
+    await p.setInt('last_page', page);
+
+    final edCode = _editionIds[_edition] ?? 'uthmani';
+    final file = await _getPageFile(page, edCode);
+
+    if (await file.exists()) {
+      final raw = jsonDecode(await file.readAsString());
+      _parsePageJson(raw);
+      return;
+    }
+
+    try {
+      final res = await http.get(
+        Uri.https('api.quran.com', '/api/v4/verses/by_page/$page', {
+          'words': 'true',
+          'word_fields': 'text_uthmani,text_imlaei,line_number',
+          'per_page': '50',
+        }),
+      );
+      if (res.statusCode == 200) {
+        await file.writeAsString(res.body);
+        _parsePageJson(jsonDecode(res.body));
+        return;
+      }
+    } catch (_) {}
+
+    setState(() {
+      _loadingPage = false;
+      _lines = [
+        {'ayahKey': '67:1', 'text': 'تعذر تحميل الصفحة $page — تأكد من الاتصال بالإنترنت أو حمّل المصحف كاملاً من الإعدادات'}
+      ];
+      _words = _lines.map((e) => e['text'] as String).join(' ').split(' ');
+    });
+  }
+
+  void _parsePageJson(Map<String, dynamic> data) {
+    final verses = (data['verses'] as List?) ?? [];
+    final Map<int, List<String>> lineMap = {};
+    final Map<int, String> lineAyahKey = {};
+    String detectedSurah = 'صفحة $_currentPage';
+
+    for (final v in verses) {
+      final vKey = (v['verse_key'] ?? '1:1').toString();
+      final parts = vKey.split(':');
+      final surahNum = int.tryParse(parts[0]) ?? 1;
+      final ayahNum = int.tryParse(parts[1]) ?? 1;
+      detectedSurah = 'سورة رقم $surahNum • صفحة $_currentPage';
+
+      final wordsList = (v['words'] as List?) ?? [];
+      for (final w in wordsList) {
+        final lineNum = (w['line_number'] as int?) ?? 1;
+        final charType = (w['char_type_name'] ?? '').toString();
+        String wordText = (_edition.contains('ممتدة') ? w['text_imlaei'] : w['text_uthmani'] ?? '').toString().trim();
+        if (charType == 'end') {
+          wordText = '﴿${_toArabicDigits(ayahNum)}﴾';
+        }
+        if (wordText.isEmpty) continue;
+        lineMap.putIfAbsent(lineNum, () => []).add(wordText);
+        lineAyahKey.putIfAbsent(lineNum, () => vKey);
+      }
+    }
+
+    final sortedLineNums = lineMap.keys.toList()..sort();
+    final builtLines = sortedLineNums.map((ln) {
+      return {
+        'ayahKey': lineAyahKey[ln] ?? '1:1',
+        'text': lineMap[ln]!.join(' '),
+      };
+    }).toList();
+
+    setState(() {
+      _surahName = detectedSurah;
+      _lines = builtLines;
+      _words = _lines.map((e) => e['text'] as String).join(' ').split(' ');
+      _loadingPage = false;
+    });
+  }
+
+  Future<void> _downloadFullMushaf(StateSetter modalSetState) async {
+    if (_downloadingFull) return;
+    setState(() {
+      _downloadingFull = true;
+      _downloadedCount = 0;
+    });
+    modalSetState(() {});
+
+    final edCode = _editionIds[_edition] ?? 'uthmani';
+    for (int page = 1; page <= 604; page++) {
+      if (!_downloadingFull) break;
+      final file = await _getPageFile(page, edCode);
+      if (!await file.exists()) {
+        try {
+          final res = await http.get(
+            Uri.https('api.quran.com', '/api/v4/verses/by_page/$page', {
+              'words': 'true',
+              'word_fields': 'text_uthmani,text_imlaei,line_number',
+              'per_page': '50',
+            }),
+          );
+          if (res.statusCode == 200) {
+            await file.writeAsString(res.body);
+          }
+        } catch (_) {}
+      }
+      if (mounted) {
+        setState(() => _downloadedCount = page);
+        modalSetState(() {});
+      }
+    }
+    if (mounted) {
+      setState(() => _downloadingFull = false);
+      modalSetState(() {});
+      await _loadPage(_currentPage);
+    }
   }
 
   void _skipAyahSymbols() {
@@ -171,24 +311,26 @@ class _SilentHomeState extends State<SilentHome> {
     });
   }
 
-  Future<void> _playAyahAudio(int ayahNum) async {
+  Future<void> _playAyahAudio(String ayahKey) async {
     if (_reciting) return;
+    final parts = ayahKey.split(':');
+    final sStr = parts[0].padLeft(3, '0');
+    final aStr = parts[1].padLeft(3, '0');
+    final fileName = '$sStr$aStr.mp3';
+
     final dir = await getApplicationDocumentsDirectory();
     final folder = _reciterPaths[_reciter] ?? 'Husary_Muallim_128kbps';
-    final ayahStr = ayahNum.toString().padLeft(3, '0');
-    final fileName = '067$ayahStr.mp3';
     final localFile = File('${dir.path}/${folder}_$fileName');
 
     setState(() {
       _isPlayingAudio = true;
-      _playingAyahNumber = ayahNum;
+      _playingAyahKey = ayahKey;
     });
 
     if (await localFile.exists()) {
       await _player.play(DeviceFileSource(localFile.path));
     } else {
-      final host = ['everyayah', 'com'].join('.');
-      final url = 'https://$host/data/$folder/$fileName';
+      final url = 'https://everyayah.com/data/$folder/$fileName';
       await _player.play(UrlSource(url));
       try {
         final res = await http.get(Uri.parse(url));
@@ -203,7 +345,7 @@ class _SilentHomeState extends State<SilentHome> {
     await _player.stop();
     setState(() {
       _isPlayingAudio = false;
-      _playingAyahNumber = null;
+      _playingAyahKey = null;
       _repeatAyah = false;
     });
   }
@@ -234,6 +376,7 @@ class _SilentHomeState extends State<SilentHome> {
 
   Future<void> _loopRecord() async {
     if (!_reciting) return;
+    if (await _rec.isRecording()) await _rec.stop();
     final dir = await getTemporaryDirectory();
     final path = '${dir.path}/t_${DateTime.now().millisecondsSinceEpoch}.m4a';
     await _rec.start(const RecordConfig(), path: path);
@@ -254,8 +397,7 @@ class _SilentHomeState extends State<SilentHome> {
           _resetSilenceTimer();
         } else {
           try {
-            final host = ['api', 'groq', 'com'].join('.');
-            final req = http.MultipartRequest('POST', Uri.https(host, '/openai/v1/audio/transcriptions'));
+            final req = http.MultipartRequest('POST', Uri.https(['api', 'groq', 'com'].join('.'), '/openai/v1/audio/transcriptions'));
             req.headers['Authorization'] = 'Bearer $_apiKey';
             req.fields['model'] = 'whisper-large-v3';
             req.fields['language'] = 'ar';
@@ -294,56 +436,91 @@ class _SilentHomeState extends State<SilentHome> {
       isScrollControlled: true,
       builder: (_) => StatefulBuilder(
         builder: (c, st) => Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Text('لوحة التحكم والمنهج الشرعي', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
-              const SizedBox(height: 12),
-              DropdownButtonFormField<String>(
-                value: _edition,
-                isExpanded: true,
-                items: _editions.map((e) => DropdownMenuItem(value: e, child: Text(e))).toList(),
-                onChanged: (v) => setState(() => _edition = v!),
-              ),
-              const SizedBox(height: 10),
-              DropdownButtonFormField<String>(
-                value: _reciter,
-                isExpanded: true,
-                items: _reciterPaths.keys.map((e) => DropdownMenuItem(value: e, child: Text(e))).toList(),
-                onChanged: (v) => setState(() => _reciter = v!),
-              ),
-              SwitchListTile(
-                title: const Text('التجويد الملون الهادئ'),
-                value: _tajweed,
-                onChanged: (v) {
-                  setState(() => _tajweed = v);
-                  st(() {});
-                },
-              ),
-              SwitchListTile(
-                title: const Text('الوضع الليلي (#121514)'),
-                value: Theme.of(context).brightness == Brightness.dark,
-                onChanged: (v) {
-                  widget.onTheme(v);
-                  st(() {});
-                },
-              ),
-              TextFormField(
-                initialValue: _apiKey,
-                obscureText: true,
-                decoration: const InputDecoration(labelText: 'مفتاح Groq Whisper API'),
-                onChanged: (v) async {
-                  _apiKey = v.trim();
-                  (await SharedPreferences.getInstance()).setString('key', _apiKey);
-                },
-              ),
-              const SizedBox(height: 10),
-              ElevatedButton(
-                onPressed: () => Share.share('نسخة احتياطية - آيات قيام الليل: $_qiyam'),
-                child: const Text('نسخ احتياطي لتقدمي'),
-              ),
-            ],
+          padding: EdgeInsets.only(left: 20, right: 20, top: 20, bottom: MediaQuery.of(c).viewInsets.bottom + 20),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text('لوحة التحكم والمصحف الكامل (604 صفحات)', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                const SizedBox(height: 12),
+                DropdownButtonFormField<String>(
+                  value: _edition,
+                  isExpanded: true,
+                  items: _editionIds.keys.map((e) => DropdownMenuItem(value: e, child: Text(e))).toList(),
+                  onChanged: (v) async {
+                    setState(() => _edition = v!);
+                    st(() {});
+                    final p = await SharedPreferences.getInstance();
+                    await p.setString('edition', _edition);
+                    await _loadPage(_currentPage);
+                  },
+                ),
+                const SizedBox(height: 8),
+                ElevatedButton.icon(
+                  icon: Icon(_downloadingFull ? Icons.downloading : Icons.download_for_offline),
+                  label: Text(_downloadingFull ? 'جاري تحميل المصحف: $_downloadedCount / 604 صفحة' : 'تحميل هذه النسخة كاملة (604 صفحات)'),
+                  onPressed: () => _downloadFullMushaf(st),
+                ),
+                const SizedBox(height: 10),
+                DropdownButtonFormField<String>(
+                  value: _reciter,
+                  isExpanded: true,
+                  items: _reciterPaths.keys.map((e) => DropdownMenuItem(value: e, child: Text(e))).toList(),
+                  onChanged: (v) {
+                    setState(() => _reciter = v!);
+                    st(() {});
+                  },
+                ),
+                Row(
+                  children: [
+                    const Text('الانتقال السريع للصفحة (1-604): '),
+                    Expanded(
+                      child: Slider(
+                        min: 1,
+                        max: 604,
+                        value: _currentPage.toDouble(),
+                        onChanged: (val) {
+                          setState(() => _currentPage = val.round());
+                          st(() {});
+                        },
+                        onChangeEnd: (val) => _loadPage(val.round()),
+                      ),
+                    ),
+                    Text('$_currentPage'),
+                  ],
+                ),
+                SwitchListTile(
+                  title: const Text('التجويد الملون الهادئ'),
+                  value: _tajweed,
+                  onChanged: (v) {
+                    setState(() => _tajweed = v);
+                    st(() {});
+                  },
+                ),
+                SwitchListTile(
+                  title: const Text('الوضع الليلي (#121514)'),
+                  value: Theme.of(context).brightness == Brightness.dark,
+                  onChanged: (v) {
+                    widget.onTheme(v);
+                    st(() {});
+                  },
+                ),
+                TextFormField(
+                  initialValue: _apiKey,
+                  obscureText: true,
+                  decoration: const InputDecoration(labelText: 'مفتاح Groq Whisper API'),
+                  onChanged: (v) async {
+                    _apiKey = v.trim();
+                    (await SharedPreferences.getInstance()).setString('key', _apiKey);
+                  },
+                ),
+                const SizedBox(height: 10),
+                ElevatedButton(
+                  onPressed: () => Share.share('نسخة احتياطية - آيات قيام الليل: $_qiyam | الصفحة: $_currentPage'),
+                  child: const Text('نسخ احتياطي لتقدمي'),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -361,8 +538,12 @@ class _SilentHomeState extends State<SilentHome> {
         child: GestureDetector(
           onHorizontalDragEnd: (d) {
             if (_reciting) return;
-            final msg = (d.primaryVelocity ?? 0) > 0 ? 'الخريطة الذهنية لسورة الملك' : 'الأربعون النووية وحصن المسلم';
-            ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+            final vel = d.primaryVelocity ?? 0;
+            if (vel > 150) {
+              _loadPage(_currentPage + 1); // تقليب المصحف العربي لليمين يذهب للصفحة التالية
+            } else if (vel < -150) {
+              _loadPage(_currentPage - 1);
+            }
           },
           child: Padding(
             padding: const EdgeInsets.all(12),
@@ -373,58 +554,60 @@ class _SilentHomeState extends State<SilentHome> {
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text('حفظ: سورة الملك • الحصون الخمسة', style: TextStyle(fontWeight: FontWeight.bold)),
-                      Text('$_qiyam آية (قيام الليل)'),
+                      Text('$_surahName (اضغط مطولاً للإعدادات)', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                      Text('$_qiyam آية', style: const TextStyle(fontSize: 13)),
                     ],
                   ),
                 ),
                 Expanded(
-                  child: GestureDetector(
-                    onTap: () => setState(() {
-                      _reciting = true;
-                      _revealed = 0;
-                      _wrongIndices.clear();
-                      _hintedIndices.clear();
-                    }),
-                    onDoubleTap: () => setState(() => _reciting = false),
-                    child: FittedBox(
-                      fit: BoxFit.contain,
-                      child: SizedBox(
-                        width: 390,
-                        child: Column(
-                          children: _lines.map((lineObj) {
-                            final line = lineObj['text'] as String;
-                            final ayahNum = lineObj['ayah'] as int;
-                            final ws = line.split(' ');
-                            final spans = ws.map((w) {
-                              final currentIdx = idx++;
-                              final show = !_reciting || currentIdx < _revealed;
-                              Color wColor = baseColor;
-                              if (_wrongIndices.contains(currentIdx)) {
-                                wColor = const Color(0xFFB83A2D);
-                              } else if (_hintedIndices.contains(currentIdx)) {
-                                wColor = const Color(0xFFC59B27);
-                              } else if (_tajweed && w.contains('ّ')) {
-                                wColor = Colors.orange.shade800;
-                              }
-                              return TextSpan(text: '$w ', style: TextStyle(color: show ? wColor : Colors.transparent));
-                            }).toList();
-                            return GestureDetector(
-                              onLongPress: () => _playAyahAudio(ayahNum),
-                              child: Container(
-                                color: (_playingAyahNumber == ayahNum) ? Theme.of(context).primaryColor.withOpacity(0.12) : Colors.transparent,
-                                child: RichText(
-                                  textAlign: TextAlign.justify,
-                                  textDirection: TextDirection.rtl,
-                                  text: TextSpan(style: GoogleFonts.amiri(fontSize: 21, height: 1.8), children: spans),
-                                ),
+                  child: _loadingPage
+                      ? const Center(child: CircularProgressIndicator())
+                      : GestureDetector(
+                          onTap: () => setState(() {
+                            _reciting = true;
+                            _revealed = 0;
+                            _wrongIndices.clear();
+                            _hintedIndices.clear();
+                          }),
+                          onDoubleTap: () => setState(() => _reciting = false),
+                          child: FittedBox(
+                            fit: BoxFit.contain,
+                            child: SizedBox(
+                              width: 390,
+                              child: Column(
+                                children: _lines.map((lineObj) {
+                                  final line = lineObj['text'] as String;
+                                  final ayahKey = lineObj['ayahKey'] as String;
+                                  final ws = line.split(' ');
+                                  final spans = ws.map((w) {
+                                    final currentIdx = idx++;
+                                    final show = !_reciting || currentIdx < _revealed;
+                                    Color wColor = baseColor;
+                                    if (_wrongIndices.contains(currentIdx)) {
+                                      wColor = const Color(0xFFB83A2D);
+                                    } else if (_hintedIndices.contains(currentIdx)) {
+                                      wColor = const Color(0xFFC59B27);
+                                    } else if (_tajweed && w.contains('ّ')) {
+                                      wColor = Colors.orange.shade800;
+                                    }
+                                    return TextSpan(text: '$w ', style: TextStyle(color: show ? wColor : Colors.transparent));
+                                  }).toList();
+                                  return GestureDetector(
+                                    onLongPress: () => _playAyahAudio(ayahKey),
+                                    child: Container(
+                                      color: (_playingAyahKey == ayahKey) ? Theme.of(context).primaryColor.withOpacity(0.12) : Colors.transparent,
+                                      child: RichText(
+                                        textAlign: TextAlign.justify,
+                                        textDirection: TextDirection.rtl,
+                                        text: TextSpan(style: GoogleFonts.amiri(fontSize: 21, height: 1.75), children: spans),
+                                      ),
+                                    ),
+                                  );
+                                }).toList(),
                               ),
-                            );
-                          }).toList(),
+                            ),
+                          ),
                         ),
-                      ),
-                    ),
-                  ),
                 ),
                 if (_isPlayingAudio)
                   Container(
@@ -437,7 +620,7 @@ class _SilentHomeState extends State<SilentHome> {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text('الآية $_playingAyahNumber • $_reciter', style: const TextStyle(fontSize: 12)),
+                        Text('الآية $_playingAyahKey • $_reciter', style: const TextStyle(fontSize: 12)),
                         IconButton(
                           icon: Icon(_repeatAyah ? Icons.repeat_one : Icons.repeat, color: _repeatAyah ? Theme.of(context).primaryColor : Colors.grey),
                           onPressed: () => setState(() => _repeatAyah = !_repeatAyah),
@@ -448,10 +631,27 @@ class _SilentHomeState extends State<SilentHome> {
                   ),
                 if (_hint != null) Text('الكلمة التالية: $_hint', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                 const SizedBox(height: 6),
-                FloatingActionButton(
-                  backgroundColor: _reciting ? Colors.red.shade800 : Theme.of(context).primaryColor,
-                  onPressed: _toggleMic,
-                  child: Icon(_reciting ? Icons.stop : Icons.mic, color: Colors.white),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    IconButton(
+                      icon: const Icon(Icons.arrow_back_ios),
+                      onPressed: _reciting ? null : () => _loadPage(_currentPage + 1),
+                      tooltip: 'الصفحة التالية',
+                    ),
+                    const SizedBox(width: 16),
+                    FloatingActionButton(
+                      backgroundColor: _reciting ? Colors.red.shade800 : Theme.of(context).primaryColor,
+                      onPressed: _toggleMic,
+                      child: Icon(_reciting ? Icons.stop : Icons.mic, color: Colors.white),
+                    ),
+                    const SizedBox(width: 16),
+                    IconButton(
+                      icon: const Icon(Icons.arrow_forward_ios),
+                      onPressed: _reciting ? null : () => _loadPage(_currentPage - 1),
+                      tooltip: 'الصفحة السابقة',
+                    ),
+                  ],
                 ),
               ],
             ),
