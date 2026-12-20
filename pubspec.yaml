@@ -1,0 +1,24 @@
+name: hifz_quran
+description: تطبيق صامت ومحصن لحفظ ومراجعة القرآن الكريم والأربعين النووية.
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.2.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  google_fonts: ^6.2.1
+  shared_preferences: ^2.3.2
+  wakelock_plus: ^1.2.8
+  record: ^5.1.2
+  path_provider: ^2.1.4
+  http: ^1.2.2
+  crypto: ^3.0.5
+  share_plus: ^10.0.2
+
+flutter:
+  uses-material-design: true
