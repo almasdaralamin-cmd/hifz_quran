@@ -16,6 +16,8 @@ jobs:
           channel: 'stable'
       - run: |
           flutter create . --org com.hifz.quran --project-name hifz_quran
+          sed -i 's/id "org.jetbrains.kotlin.android" version "[^"]*"/id "org.jetbrains.kotlin.android" version "2.1.0"/g' android/settings.gradle || true
+          sed -i 's/id("org.jetbrains.kotlin.android") version "[^"]*"/id("org.jetbrains.kotlin.android") version "2.1.0"/g' android/settings.gradle.kts || true
           for f in android/app/build.gradle android/app/build.gradle.kts; do
             if [ -f "$f" ]; then
               sed -i 's/minSdk = flutter.minSdkVersion/minSdk = 23/g' "$f"
