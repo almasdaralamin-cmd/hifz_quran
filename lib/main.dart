@@ -65,7 +65,7 @@ class QuranWordItem {
   QuranWordItem({required this.text, required this.verseKey, required this.isEnd});
   Map<String, dynamic> toJson() => {'t': text, 'v': verseKey, 'e': isEnd};
   factory QuranWordItem.fromJson(Map<String, dynamic> j) =>
-      QuranWordItem(text: j['t'] ?? '', verseKey: j['v'] ?? '1:1', e: j['e'] ?? false);
+      QuranWordItem(text: j['t'] ?? '', verseKey: j['v'] ?? '1:1', isEnd: j['e'] ?? false);
 }
 
 class SilentHome extends StatefulWidget {
