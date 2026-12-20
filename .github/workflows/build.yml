@@ -12,14 +12,21 @@ jobs:
           java-version: '17'
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.24.0'
+          flutter-version: '3.27.4'
           channel: 'stable'
       - run: |
           flutter create . --org com.hifz.quran --project-name hifz_quran
-          sed -i 's/minSdk = flutter.minSdkVersion/minSdk = 23/g' android/app/build.gradle || true
-          sed -i 's/minSdkVersion flutter.minSdkVersion/minSdkVersion 23/g' android/app/build.gradle || true
+          for f in android/app/build.gradle android/app/build.gradle.kts; do
+            if [ -f "$f" ]; then
+              sed -i 's/minSdk = flutter.minSdkVersion/minSdk = 23/g' "$f"
+              sed -i 's/minSdkVersion flutter.minSdkVersion/minSdkVersion 23/g' "$f"
+              sed -i 's/compileSdk = flutter.compileSdkVersion/compileSdk = 35/g' "$f"
+              sed -i 's/compileSdkVersion flutter.compileSdkVersion/compileSdkVersion 35/g' "$f"
+            fi
+          done
+          sed -i 's|<application|<uses-permission android:name="android.permission.INTERNET"/><uses-permission android:name="android.permission.RECORD_AUDIO"/><uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/><application|' android/app/src/main/AndroidManifest.xml
           flutter pub get
-          flutter build apk --release
+          flutter build apk --release --no-shrink
       - uses: actions/upload-artifact@v4
         with:
           name: HifzAlQuran-APK
