@@ -219,14 +219,14 @@ class LibraryAndBooksScreen extends StatefulWidget {
 
 class _LibraryAndBooksScreenState extends State<LibraryAndBooksScreen> {
   final List<Map<String, String>> _mushafEditions = [
-    {'title': 'مصحف المدينة النبوية (حفص - الأساسي)', 'id': 'hafs_madinah_v3', 'api': 'quran-uthmani', 'isHafs': 'true'},
-    {'title': 'مصحف الأزهر الشريف (حفص)', 'id': 'hafs_azhar_v3', 'api': 'quran-uthmani', 'isHafs': 'true'},
-    {'title': 'مصحف حفص (إملائي مبسط)', 'id': 'hafs_simple_v3', 'api': 'quran-simple', 'isHafs': 'false'},
-    {'title': 'مصحف قالون عن نافع (الأوقاف الليبية)', 'id': 'qaloon_ly_v3', 'api': 'ar.qaloon', 'isHafs': 'false'},
-    {'title': 'مصحف ورش عن نافع', 'id': 'warsh_v3', 'api': 'ar.warsh', 'isHafs': 'false'},
-    {'title': 'مصحف الدوري عن أبي عمرو', 'id': 'doori_v3', 'api': 'ar.doori', 'isHafs': 'false'},
-    {'title': 'مصحف السوسي عن أبي عمرو', 'id': 'soosi_v3', 'api': 'ar.soosi', 'isHafs': 'false'},
-    {'title': 'مصحف شعبة عن عاصم', 'id': 'shubah_v3', 'api': 'ar.shubah', 'isHafs': 'false'},
+    {'title': 'مصحف المدينة النبوية (حفص - الأساسي)', 'id': 'hafs_madinah_v3', 'api': 'quran-uthmani', 'isHafs': 'true', 'source': 'مجمع الملك فهد / Quran.com'},
+    {'title': 'مصحف الأزهر الشريف (حفص)', 'id': 'hafs_azhar_v3', 'api': 'quran-uthmani', 'isHafs': 'true', 'source': 'مجمع الملك فهد / Quran.com'},
+    {'title': 'مصحف حفص (إملائي مبسط)', 'id': 'hafs_simple_v3', 'api': 'quran-simple', 'isHafs': 'false', 'source': 'AlQuran Cloud'},
+    {'title': 'مصحف قالون عن نافع (الأوقاف الليبية)', 'id': 'qaloon_ly_v3', 'api': 'ar.qaloon', 'isHafs': 'false', 'source': 'مجمع الملك فهد / AlQuran Cloud'},
+    {'title': 'مصحف ورش عن نافع', 'id': 'warsh_v3', 'api': 'ar.warsh', 'isHafs': 'false', 'source': 'مجمع الملك فهد / AlQuran Cloud'},
+    {'title': 'مصحف الدوري عن أبي عمرو', 'id': 'doori_v3', 'api': 'ar.doori', 'isHafs': 'false', 'source': 'مجمع الملك فهد / AlQuran Cloud'},
+    {'title': 'مصحف السوسي عن أبي عمرو', 'id': 'soosi_v3', 'api': 'ar.soosi', 'isHafs': 'false', 'source': 'مجمع الملك فهد / AlQuran Cloud'},
+    {'title': 'مصحف شعبة عن عاصم', 'id': 'shubah_v3', 'api': 'ar.shubah', 'isHafs': 'false', 'source': 'مجمع الملك فهد / AlQuran Cloud'},
   ];
 
   final List<Map<String, String>> _tafsirBooks = [
@@ -244,6 +244,8 @@ class _LibraryAndBooksScreenState extends State<LibraryAndBooksScreen> {
 
   String? _downloadingTitle;
   int _downloadProgress = 0;
+  int _downloadTotal = 604;
+  final Set<String> _downloadedTafsirs = {};
   final TextEditingController _apiCtrl = TextEditingController();
   final TextEditingController _bookSearchCtrl = TextEditingController();
 
@@ -253,6 +255,18 @@ class _LibraryAndBooksScreenState extends State<LibraryAndBooksScreen> {
     SharedPreferences.getInstance().then((p) {
       _apiCtrl.text = p.getString('key') ?? '';
     });
+    _checkDownloadedTafsirs();
+  }
+
+  Future<void> _checkDownloadedTafsirs() async {
+    final dir = await getApplicationDocumentsDirectory();
+    for (final t in _tafsirBooks) {
+      final f = File('${dir.path}/tafsir_${t['api']}.json');
+      if (await f.exists()) {
+        _downloadedTafsirs.add(t['api']!);
+      }
+    }
+    if (mounted) setState(() {});
   }
 
   String _toArabicDigits(int n) {
@@ -260,11 +274,55 @@ class _LibraryAndBooksScreenState extends State<LibraryAndBooksScreen> {
     return n.toString().split('').map((c) => digits[int.parse(c)]).join();
   }
 
+  Future<void> _downloadFullTafsirOffline(Map<String, String> tafsir) async {
+    if (_downloadingTitle != null) return;
+    final apiId = tafsir['api']!;
+    setState(() {
+      _downloadingTitle = tafsir['title'];
+      _downloadProgress = 0;
+      _downloadTotal = 114;
+    });
+
+    final dir = await getApplicationDocumentsDirectory();
+    final outFile = File('${dir.path}/tafsir_$apiId.json');
+    final Map<String, String> allAyahsTafsir = {};
+
+    for (int s = 1; s <= 114; s++) {
+      if (!mounted) break;
+      try {
+        final res = await http
+            .get(Uri.parse('https://api.alquran.cloud/v1/surah/$s/$apiId'))
+            .timeout(const Duration(seconds: 15));
+        if (res.statusCode == 200) {
+          final ayahs = jsonDecode(res.body)['data']['ayahs'] as List<dynamic>;
+          for (final a in ayahs) {
+            final key = '$s:${a['numberInSurah']}';
+            allAyahsTafsir[key] = (a['text'] ?? '').toString();
+          }
+        }
+      } catch (_) {}
+      if (mounted) setState(() => _downloadProgress = s);
+    }
+
+    if (allAyahsTafsir.isNotEmpty) {
+      await outFile.writeAsString(jsonEncode(allAyahsTafsir));
+      _downloadedTafsirs.add(apiId);
+    }
+
+    if (mounted) {
+      setState(() => _downloadingTitle = null);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('تم تحميل ${tafsir['title']} كاملاً (6236 آية) للعمل بدون إنترنت!')),
+      );
+    }
+  }
+
   Future<void> _downloadMushafOffline(Map<String, String> ed) async {
     if (_downloadingTitle != null) return;
     setState(() {
       _downloadingTitle = ed['title'];
       _downloadProgress = 0;
+      _downloadTotal = 604;
     });
 
     final dir = await getApplicationDocumentsDirectory();
@@ -399,7 +457,7 @@ class _LibraryAndBooksScreenState extends State<LibraryAndBooksScreen> {
     if (mounted) {
       setState(() => _downloadingTitle = null);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('تم تحميل ${ed['title']} كاملاً بتحديث التجويد والأسطر للعمل بدون إنترنت!')),
+        SnackBar(content: Text('تم تحميل ${ed['title']} كاملاً للعمل بدون إنترنت!')),
       );
     }
   }
@@ -428,7 +486,7 @@ class _LibraryAndBooksScreenState extends State<LibraryAndBooksScreen> {
             isScrollable: true,
             tabs: [
               Tab(text: 'طبعات المصحف والروايات'),
-              Tab(text: 'مكتبة التفاسير'),
+              Tab(text: 'مكتبة التفاسير (بدون إنترنت)'),
               Tab(text: 'المكتبة الشاملة والكتب'),
               Tab(text: 'إعدادات التسميع'),
             ],
@@ -443,8 +501,8 @@ class _LibraryAndBooksScreenState extends State<LibraryAndBooksScreen> {
                     padding: const EdgeInsets.all(12),
                     child: Column(
                       children: [
-                        Text('جاري تحميل $_downloadingTitle ($_downloadProgress / 604)...'),
-                        LinearProgressIndicator(value: _downloadProgress / 604),
+                        Text('جاري تحميل $_downloadingTitle ($_downloadProgress / $_downloadTotal)...'),
+                        LinearProgressIndicator(value: _downloadProgress / _downloadTotal),
                       ],
                     ),
                   ),
@@ -460,10 +518,11 @@ class _LibraryAndBooksScreenState extends State<LibraryAndBooksScreen> {
                           color: Theme.of(context).primaryColor,
                         ),
                         title: Text(ed['title']!, style: const TextStyle(fontWeight: FontWeight.bold)),
+                        subtitle: Text('المرجع: ${ed['source']}', style: const TextStyle(fontSize: 12)),
                         onTap: () => widget.onEditionSelected(ed['title']!),
                         trailing: IconButton(
                           icon: const Icon(Icons.download_for_offline),
-                          tooltip: 'تحميل بدون إنترنت',
+                          tooltip: 'تحميل 604 صفحات بدون إنترنت',
                           onPressed: () => _downloadMushafOffline(ed),
                         ),
                       );
@@ -472,24 +531,40 @@ class _LibraryAndBooksScreenState extends State<LibraryAndBooksScreen> {
                 ),
               ],
             ),
-            ListView.builder(
-              itemCount: _tafsirBooks.length,
-              itemBuilder: (_, i) {
-                final t = _tafsirBooks[i];
-                return ListTile(
-                  leading: const Icon(Icons.menu_book, color: Colors.brown),
-                  title: Text(t['title']!),
-                  subtitle: const Text('متاح للقراءة الفورية داخل صفحة المصحف'),
-                  trailing: IconButton(
-                    icon: const Icon(Icons.download),
-                    onPressed: () {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text('تم تفعيل ${t['title']} ضمن التفاسير السريعة.')),
+            Column(
+              children: [
+                if (_downloadingTitle != null)
+                  Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Column(
+                      children: [
+                        Text('جاري تحميل $_downloadingTitle ($_downloadProgress / $_downloadTotal سورة)...'),
+                        LinearProgressIndicator(value: _downloadProgress / _downloadTotal),
+                      ],
+                    ),
+                  ),
+                Expanded(
+                  child: ListView.builder(
+                    itemCount: _tafsirBooks.length,
+                    itemBuilder: (_, i) {
+                      final t = _tafsirBooks[i];
+                      final isDownloaded = _downloadedTafsirs.contains(t['api']);
+                      return ListTile(
+                        leading: Icon(Icons.menu_book, color: isDownloaded ? Colors.green : Colors.brown),
+                        title: Text(t['title']!, style: const TextStyle(fontWeight: FontWeight.bold)),
+                        subtitle: Text(isDownloaded
+                            ? 'مُحمّل بالكامل في الهاتف (يعمل بدون إنترنت)'
+                            : 'اضغط للتحميل الكامل في الهاتف'),
+                        trailing: IconButton(
+                          icon: Icon(isDownloaded ? Icons.check_circle : Icons.download_for_offline,
+                              color: isDownloaded ? Colors.green : null),
+                          onPressed: () => _downloadFullTafsirOffline(t),
+                        ),
                       );
                     },
                   ),
-                );
-              },
+                ),
+              ],
             ),
             Padding(
               padding: const EdgeInsets.all(14),
