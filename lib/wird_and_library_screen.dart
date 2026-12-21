@@ -47,26 +47,26 @@ class _WirdAndMasteryScreenState extends State<WirdAndMasteryScreen> {
     await _refreshStats();
   }
 
-  Future<void> _editGoalsDialog() async {
+  void _editGoalsDialog() {
     final hifzCtrl = TextEditingController(text: '${_stats['hifzGoalPages']}');
-    final revCtrl = TextEditingController(text: '${_stats['reviewGoalPages']}');
-    await showDialog(
+    final reviewCtrl = TextEditingController(text: '${_stats['reviewGoalPages']}');
+    showDialog(
       context: context,
       builder: (c) => AlertDialog(
-        title: const Text('تعديل أهداف الورد اليومي'),
+        title: const Text('تخصيص أهداف الورد اليومي'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             TextField(
               controller: hifzCtrl,
               keyboardType: TextInputType.number,
-              decoration: const InputDecoration(labelText: 'عدد صفحات الحفظ الجديد يومياً'),
+              decoration: const InputDecoration(labelText: 'هدف الحفظ الجديد (صفحات يومياً)'),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 12),
             TextField(
-              controller: revCtrl,
+              controller: reviewCtrl,
               keyboardType: TextInputType.number,
-              decoration: const InputDecoration(labelText: 'عدد صفحات المراجعة يومياً'),
+              decoration: const InputDecoration(labelText: 'هدف المراجعة اليومية (صفحات يومياً)'),
             ),
           ],
         ),
@@ -74,15 +74,17 @@ class _WirdAndMasteryScreenState extends State<WirdAndMasteryScreen> {
           TextButton(onPressed: () => Navigator.pop(c), child: const Text('إلغاء')),
           ElevatedButton(
             onPressed: () async {
-              final p = await SharedPreferences.getInstance();
               final h = int.tryParse(hifzCtrl.text) ?? 1;
-              final r = int.tryParse(revCtrl.text) ?? 5;
+              final r = int.tryParse(reviewCtrl.text) ?? 5;
+              final p = await SharedPreferences.getInstance();
               await p.setInt('goal_hifz_pages', h.clamp(1, 50));
               await p.setInt('goal_review_pages', r.clamp(1, 100));
-              if (mounted) Navigator.pop(c);
-              _refreshStats();
+              if (mounted) {
+                Navigator.pop(c);
+                _refreshStats();
+              }
             },
-            child: const Text('حفظ'),
+            child: const Text('حفظ الأهداف'),
           ),
         ],
       ),
@@ -102,7 +104,11 @@ class _WirdAndMasteryScreenState extends State<WirdAndMasteryScreen> {
       appBar: AppBar(
         title: const Text('متابعة الورد ودرجة الإتقان اليومي'),
         actions: [
-          IconButton(icon: const Icon(Icons.edit), tooltip: 'تعديل الأهداف', onPressed: _editGoalsDialog),
+          IconButton(
+            icon: const Icon(Icons.edit_note),
+            tooltip: 'تعديل أهداف الورد',
+            onPressed: _editGoalsDialog,
+          ),
           IconButton(icon: const Icon(Icons.refresh), onPressed: _refreshStats),
         ],
       ),
@@ -213,14 +219,14 @@ class LibraryAndBooksScreen extends StatefulWidget {
 
 class _LibraryAndBooksScreenState extends State<LibraryAndBooksScreen> {
   final List<Map<String, String>> _mushafEditions = [
-    {'title': 'مصحف المدينة النبوية (حفص - الأساسي)', 'id': 'hafs_madinah', 'api': 'quran-uthmani'},
-    {'title': 'مصحف الأزهر الشريف (حفص)', 'id': 'hafs_azhar', 'api': 'quran-uthmani'},
-    {'title': 'مصحف حفص (إملائي مبسط)', 'id': 'hafs_simple', 'api': 'quran-simple'},
-    {'title': 'مصحف قالون عن نافع (الأوقاف الليبية)', 'id': 'qaloon_ly', 'api': 'ar.qaloon'},
-    {'title': 'مصحف ورش عن نافع', 'id': 'warsh', 'api': 'ar.warsh'},
-    {'title': 'مصحف الدوري عن أبي عمرو', 'id': 'doori', 'api': 'ar.doori'},
-    {'title': 'مصحف السوسي عن أبي عمرو', 'id': 'soosi', 'api': 'ar.soosi'},
-    {'title': 'مصحف شعبة عن عاصم', 'id': 'shubah', 'api': 'ar.shubah'},
+    {'title': 'مصحف المدينة النبوية (حفص - الأساسي)', 'id': 'hafs_madinah_v3', 'api': 'quran-uthmani', 'isHafs': 'true'},
+    {'title': 'مصحف الأزهر الشريف (حفص)', 'id': 'hafs_azhar_v3', 'api': 'quran-uthmani', 'isHafs': 'true'},
+    {'title': 'مصحف حفص (إملائي مبسط)', 'id': 'hafs_simple_v3', 'api': 'quran-simple', 'isHafs': 'false'},
+    {'title': 'مصحف قالون عن نافع (الأوقاف الليبية)', 'id': 'qaloon_ly_v3', 'api': 'ar.qaloon', 'isHafs': 'false'},
+    {'title': 'مصحف ورش عن نافع', 'id': 'warsh_v3', 'api': 'ar.warsh', 'isHafs': 'false'},
+    {'title': 'مصحف الدوري عن أبي عمرو', 'id': 'doori_v3', 'api': 'ar.doori', 'isHafs': 'false'},
+    {'title': 'مصحف السوسي عن أبي عمرو', 'id': 'soosi_v3', 'api': 'ar.soosi', 'isHafs': 'false'},
+    {'title': 'مصحف شعبة عن عاصم', 'id': 'shubah_v3', 'api': 'ar.shubah', 'isHafs': 'false'},
   ];
 
   final List<Map<String, String>> _tafsirBooks = [
@@ -249,6 +255,11 @@ class _LibraryAndBooksScreenState extends State<LibraryAndBooksScreen> {
     });
   }
 
+  String _toArabicDigits(int n) {
+    const digits = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
+    return n.toString().split('').map((c) => digits[int.parse(c)]).join();
+  }
+
   Future<void> _downloadMushafOffline(Map<String, String> ed) async {
     if (_downloadingTitle != null) return;
     setState(() {
@@ -257,59 +268,138 @@ class _LibraryAndBooksScreenState extends State<LibraryAndBooksScreen> {
     });
 
     final dir = await getApplicationDocumentsDirectory();
+    final isHafsUthmani = ed['isHafs'] == 'true';
+
     for (int p = 1; p <= 604; p++) {
       if (!mounted) break;
       final file = File('${dir.path}/wahy_${ed['id']}_p$p.json');
       if (!await file.exists()) {
         try {
-          final res = await http.get(Uri.parse('https://api.alquran.cloud/v1/page/$p/${ed['api']}'));
-          if (res.statusCode == 200) {
-            final ayahs = jsonDecode(res.body)['data']['ayahs'] as List<dynamic>;
-            final List<QuranWordItem> allWords = [];
-            for (final a in ayahs) {
-              final sNum = a['surah']['number'];
-              final sName = a['surah']['name'];
-              final aNum = a['numberInSurah'];
-              final vKey = '$sNum:$aNum';
-              for (final t in (a['text'] ?? '').toString().split(RegExp(r'\s+'))) {
-                if (t.isNotEmpty) {
-                  allWords.add(QuranWordItem(
-                    text: t,
+          if (isHafsUthmani) {
+            final quranComUrl = Uri.parse(
+                'https://api.quran.com/api/v4/verses/by_page/$p?language=ar&word_translation_language=ar&words=true&word_fields=text_uthmani,line_number&translation_fields=text');
+            final tajweedUrl = Uri.parse('https://api.alquran.cloud/v1/page/$p/quran-tajweed');
+
+            final responses = await Future.wait([
+              http.get(quranComUrl).timeout(const Duration(seconds: 15)),
+              http.get(tajweedUrl).timeout(const Duration(seconds: 15)),
+            ]);
+
+            if (responses[0].statusCode == 200) {
+              final vData = jsonDecode(responses[0].body)['verses'] as List<dynamic>;
+              final Map<String, List<String>> tajweedTokensByVerse = {};
+
+              if (responses[1].statusCode == 200) {
+                final tAyahs = jsonDecode(responses[1].body)['data']['ayahs'] as List<dynamic>;
+                for (final ta in tAyahs) {
+                  final vKey = '${ta['surah']['number']}:${ta['numberInSurah']}';
+                  final rawTokens = (ta['text'] ?? '').toString().trim().split(RegExp(r'\s+'));
+                  tajweedTokensByVerse[vKey] = rawTokens;
+                }
+              }
+
+              final Map<int, List<QuranWordItem>> linesMap = {};
+              for (final v in vData) {
+                final vKey = v['verse_key'] as String;
+                final parts = vKey.split(':');
+                final sNum = int.parse(parts[0]);
+                final aNum = int.parse(parts[1]);
+                final juz = v['juz_number'] ?? 1;
+                final sName =
+                    QuranIndexData.surahs.firstWhere((s) => s['n'] == sNum, orElse: () => {'name': ''})['name'];
+
+                final wordsList = v['words'] as List<dynamic>;
+                final tjList = tajweedTokensByVerse[vKey] ?? [];
+                final actualWordCount = wordsList.where((w) => (w['char_type_name'] ?? 'word') == 'word').length;
+                final countsMatch = actualWordCount == tjList.length;
+                int wordIndexInVerse = 0;
+
+                for (final w in wordsList) {
+                  final lineNum = (w['line_number'] ?? 1) as int;
+                  final charType = w['char_type_name'] ?? 'word';
+                  final textUthmani = w['text_uthmani'] ?? '';
+                  final meaning = (w['translation'] != null) ? (w['translation']['text'] ?? '') : '';
+
+                  String tjRaw = '';
+                  if (charType == 'word') {
+                    if (countsMatch && wordIndexInVerse < tjList.length) {
+                      tjRaw = tjList[wordIndexInVerse];
+                    }
+                    wordIndexInVerse++;
+                  }
+
+                  linesMap.putIfAbsent(lineNum, () => []);
+                  linesMap[lineNum]!.add(QuranWordItem(
+                    text: charType == 'end' ? '﴿${_toArabicDigits(aNum)}﴾' : textUthmani,
+                    tajweedRaw: tjRaw,
+                    wordMeaning: meaning,
                     verseKey: vKey,
                     surahNumber: sNum,
-                    surahName: sName,
+                    surahName: 'سورة $sName',
                     ayahNumber: aNum,
-                    juz: a['juz'] ?? 1,
-                    isEnd: false,
+                    juz: juz,
+                    lineNumber: lineNum,
+                    isEnd: charType == 'end',
                   ));
                 }
               }
-              allWords.add(QuranWordItem(
-                text: '﴿$aNum﴾',
-                verseKey: vKey,
-                surahNumber: sNum,
-                surahName: sName,
-                ayahNumber: aNum,
-                juz: a['juz'] ?? 1,
-                isEnd: true,
-              ));
+
+              final sortedLineKeys = linesMap.keys.toList()..sort();
+              final List<List<QuranWordItem>> orderedLines = sortedLineKeys.map((k) => linesMap[k]!).toList();
+              await file.writeAsString(jsonEncode(orderedLines.map((l) => l.map((w) => w.toJson()).toList()).toList()));
             }
-            final List<List<QuranWordItem>> lines = [];
-            final perLine = (allWords.length / 15).ceil().clamp(1, 18);
-            for (int i = 0; i < allWords.length; i += perLine) {
-              lines.add(allWords.sublist(i, (i + perLine).clamp(0, allWords.length)));
+          } else {
+            final res = await http
+                .get(Uri.parse('https://api.alquran.cloud/v1/page/$p/${ed['api']}'))
+                .timeout(const Duration(seconds: 15));
+            if (res.statusCode == 200) {
+              final ayahs = jsonDecode(res.body)['data']['ayahs'] as List<dynamic>;
+              final List<QuranWordItem> allWords = [];
+              for (final a in ayahs) {
+                final sNum = a['surah']['number'];
+                final sName = a['surah']['name'];
+                final aNum = a['numberInSurah'];
+                final vKey = '$sNum:$aNum';
+                for (final t in (a['text'] ?? '').toString().trim().split(RegExp(r'\s+'))) {
+                  if (t.isNotEmpty) {
+                    allWords.add(QuranWordItem(
+                      text: t,
+                      verseKey: vKey,
+                      surahNumber: sNum,
+                      surahName: sName,
+                      ayahNumber: aNum,
+                      juz: a['juz'] ?? 1,
+                      isEnd: false,
+                    ));
+                  }
+                }
+                allWords.add(QuranWordItem(
+                  text: '﴿${_toArabicDigits(aNum)}﴾',
+                  verseKey: vKey,
+                  surahNumber: sNum,
+                  surahName: sName,
+                  ayahNumber: aNum,
+                  juz: a['juz'] ?? 1,
+                  isEnd: true,
+                ));
+              }
+              final List<List<QuranWordItem>> lines = [];
+              final perLine = (allWords.length / 15).ceil().clamp(1, 18);
+              for (int i = 0; i < allWords.length; i += perLine) {
+                lines.add(allWords.sublist(i, (i + perLine).clamp(0, allWords.length)));
+              }
+              await file.writeAsString(jsonEncode(lines.map((l) => l.map((w) => w.toJson()).toList()).toList()));
             }
-            await file.writeAsString(jsonEncode(lines.map((l) => l.map((w) => w.toJson()).toList()).toList()));
           }
         } catch (_) {}
       }
-      setState(() => _downloadProgress = p);
+      if (mounted) setState(() => _downloadProgress = p);
     }
 
     if (mounted) {
       setState(() => _downloadingTitle = null);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('تم تحميل ${ed['title']} كاملاً للعمل بدون إنترنت!')),
+        SnackBar(content: Text('تم تحميل ${ed['title']} كاملاً بتحديث التجويد والأسطر للعمل بدون إنترنت!')),
       );
     }
   }
