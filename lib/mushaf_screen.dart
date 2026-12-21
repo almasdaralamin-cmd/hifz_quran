@@ -47,7 +47,7 @@ class _MushafWahyScreenState extends State<MushafWahyScreen> {
   List<List<QuranWordItem>> _pageLines = [];
   bool _fullScreenReading = false;
   bool _tajweedEnabled = true;
-  final double _fontSize = 20.5;
+  final double _fontSize = 21.0;
   String _selectedTafsir = 'ar.muyassar';
 
   String? _bookmarkVerse;
@@ -78,15 +78,6 @@ class _MushafWahyScreenState extends State<MushafWahyScreen> {
         });
       }
     });
-  }
-
-  String get _activeReciterFolder {
-    if (widget.edition.contains('قالون')) {
-      return 'Ad-Dukali_Muhammad_Al-Alam_128kbps';
-    } else if (widget.edition.contains('ورش')) {
-      return 'Yasser_Ad-Dussary_128kbps';
-    }
-    return 'Husary_Muallim_128kbps';
   }
 
   Future<void> _initSettings() async {
@@ -123,90 +114,71 @@ class _MushafWahyScreenState extends State<MushafWahyScreen> {
     return n.toString().split('').map((c) => digits[int.parse(c)]).join();
   }
 
-  List<InlineSpan> _buildAuthenticTajweedSpans(QuranWordItem word, Color defaultColor) {
-    if (word.isEnd) {
+  String get _activeReciterFolder {
+    if (widget.edition.contains('قالون')) {
+      return 'Ad-Dukali_Muhammad_Al-Alam_128kbps';
+    }
+    return 'Husary_Muallim_128kbps';
+  }
+
+  List<TextSpan> _buildTajweedSpans(QuranWordItem word, Color baseColor) {
+    if (!_tajweedEnabled || word.tajweedRaw.isEmpty || word.isEnd) {
       return [
         TextSpan(
           text: '${word.text} ',
-          style: TextStyle(color: Theme.of(context).primaryColor),
-          recognizer: TapGestureRecognizer()..onTap = () => _showAyahBottomSheet(word),
+          style: TextStyle(color: word.isEnd ? Theme.of(context).primaryColor : baseColor),
         )
       ];
     }
 
-    if (!_tajweedEnabled || word.tajweedRaw.isEmpty) {
-      return [
-        TextSpan(
-          text: '${word.text} ',
-          style: TextStyle(color: defaultColor),
-          recognizer: TapGestureRecognizer()..onTap = () => _showWordMeaningCard(word),
-        )
-      ];
-    }
-
-    final List<InlineSpan> spans = [];
     final raw = word.tajweedRaw;
-    final regex = RegExp(r'\[([a-zA-Z]+)(?::\d+)?\[([^\]]+)\]');
+    final List<TextSpan> spans = [];
+    final regex = RegExp(r'\[([a-z])(?::\d+)?\[([^\]]+)\]');
     int lastEnd = 0;
 
     for (final match in regex.allMatches(raw)) {
       if (match.start > lastEnd) {
         spans.add(TextSpan(
           text: raw.substring(lastEnd, match.start),
-          style: TextStyle(color: defaultColor),
-          recognizer: TapGestureRecognizer()..onTap = () => _showWordMeaningCard(word),
+          style: TextStyle(color: baseColor),
         ));
       }
-      final code = match.group(1) ?? '';
-      final chars = match.group(2) ?? '';
-      spans.add(TextSpan(
-        text: chars,
-        style: TextStyle(color: _mapTajweedCodeToColor(code, defaultColor)),
-        recognizer: TapGestureRecognizer()..onTap = () => _showWordMeaningCard(word),
-      ));
+      final ruleCode = match.group(1) ?? '';
+      final ruleText = match.group(2) ?? '';
+      Color ruleColor = baseColor;
+
+      switch (ruleCode) {
+        case 'm':
+        case 'p':
+        case 'o':
+          ruleColor = const Color(0xFFB71C1C);
+          break;
+        case 'n':
+        case 'f':
+        case 'g':
+        case 'c':
+        case 'i':
+          ruleColor = const Color(0xFF1B5E20);
+          break;
+        case 'q':
+          ruleColor = const Color(0xFF0D47A1);
+          break;
+        case 'h':
+        case 'l':
+        case 's':
+          ruleColor = Colors.grey.shade600;
+          break;
+      }
+
+      spans.add(TextSpan(text: ruleText, style: TextStyle(color: ruleColor)));
       lastEnd = match.end;
     }
 
     if (lastEnd < raw.length) {
-      spans.add(TextSpan(
-        text: raw.substring(lastEnd),
-        style: TextStyle(color: defaultColor),
-        recognizer: TapGestureRecognizer()..onTap = () => _showWordMeaningCard(word),
-      ));
+      spans.add(TextSpan(text: raw.substring(lastEnd), style: TextStyle(color: baseColor)));
     }
-
-    spans.add(TextSpan(
-      text: ' ',
-      recognizer: TapGestureRecognizer()..onTap = () => _showWordMeaningCard(word),
-    ));
+    spans.add(const TextSpan(text: ' '));
     return spans;
-  }
-
-  Color _mapTajweedCodeToColor(String code, Color defaultColor) {
-    switch (code) {
-      case 'm':
-      case 'o':
-        return const Color(0xFF9E1B1B);
-      case 'p':
-      case 'n':
-        return const Color(0xFFD32F2F);
-      case 'g':
-      case 'f':
-      case 'i':
-      case 'c':
-      case 'w':
-        return const Color(0xFF1B6E32);
-      case 'q':
-        return const Color(0xFF0D47A1);
-      case 'h':
-      case 'l':
-      case 's':
-      case 'u':
-      case 'a':
-        return Colors.grey.shade500;
-      default:
-        return defaultColor;
-    }
   }
 
   Future<void> _loadPage(int page) async {
@@ -217,7 +189,10 @@ class _MushafWahyScreenState extends State<MushafWahyScreen> {
     });
     widget.onPageChanged(page);
 
-    final cfg = _editionsConfig[widget.edition] ?? {'id': 'hafs_madinah_v3', 'api': 'quran-uthmani', 'isHafs': 'true'};
+    final cfg = _editionsConfig[widget.edition] ??
+        {'id': 'hafs_madinah_v3', 'api': 'quran-uthmani', 'isHafs': 'true'};
+    final isHafsUthmani = cfg['isHafs'] == 'true';
+
     final dir = await getApplicationDocumentsDirectory();
     final file = File('${dir.path}/wahy_${cfg['id']}_p$page.json');
 
@@ -235,10 +210,7 @@ class _MushafWahyScreenState extends State<MushafWahyScreen> {
     }
 
     try {
-      final isHafsUthmani = cfg['isHafs'] == 'true';
-
       if (isHafsUthmani) {
-        // 1. رواية حفص (المدينة والأزهر): أسطر مصحف المدينة الحقيقية + معاني عربية + التجويد المرمز
         final quranComUrl = Uri.parse(
             'https://api.quran.com/api/v4/verses/by_page/$page?language=ar&word_translation_language=ar&words=true&word_fields=text_uthmani,line_number&translation_fields=text');
         final tajweedUrl = Uri.parse('https://api.alquran.cloud/v1/page/$page/quran-tajweed');
@@ -262,6 +234,7 @@ class _MushafWahyScreenState extends State<MushafWahyScreen> {
           }
 
           final Map<int, List<QuranWordItem>> linesMap = {};
+
           for (final v in vData) {
             final vKey = v['verse_key'] as String;
             final parts = vKey.split(':');
@@ -316,10 +289,10 @@ class _MushafWahyScreenState extends State<MushafWahyScreen> {
               _loading = false;
             });
           }
-          return;
+        } else {
+          throw Exception('HTTP ${responses[0].statusCode}');
         }
       } else {
-        // 2. رواية قالون عن نافع وورش والدوري والسوسي وشعبة: جلب النص الأصيل للرواية من AlQuran Cloud
         final res = await http
             .get(Uri.parse('https://api.alquran.cloud/v1/page/$page/${cfg['api']}'))
             .timeout(const Duration(seconds: 15));
@@ -332,7 +305,8 @@ class _MushafWahyScreenState extends State<MushafWahyScreen> {
             final aNum = a['numberInSurah'];
             final juz = a['juz'] ?? 1;
             final vKey = '$sNum:$aNum';
-            for (final t in (a['text'] ?? '').toString().trim().split(RegExp(r'\s+'))) {
+            final tokens = (a['text'] ?? '').toString().trim().split(RegExp(r'\s+'));
+            for (final t in tokens) {
               if (t.isNotEmpty) {
                 allWords.add(QuranWordItem(
                   text: t,
@@ -369,15 +343,15 @@ class _MushafWahyScreenState extends State<MushafWahyScreen> {
               _loading = false;
             });
           }
-          return;
+        } else {
+          throw Exception('HTTP ${res.statusCode}');
         }
       }
-      throw Exception('Failed to load page');
     } catch (_) {
       if (mounted) {
         setState(() {
           _loading = false;
-          _error = 'تعذر تحميل الصفحة $page. تحقق من الإنترنت واضغط لإعادة المحاولة.';
+          _error = 'تعذر تحميل الصفحة $page. تأكد من الاتصال بالإنترنت أو حمّل المصحف من المكتبة.';
         });
       }
     }
@@ -408,9 +382,9 @@ class _MushafWahyScreenState extends State<MushafWahyScreen> {
   }
 
   void _showWordMeaningCard(QuranWordItem word) {
-    final meaningText = word.wordMeaning.isNotEmpty
+    final meaning = word.wordMeaning.isNotEmpty
         ? word.wordMeaning
-        : 'اضغط على "التفسير والخيارات" لعرض التفسير الميسر للآية';
+        : 'اضغط على "التفسير والخيارات" لقراءة التفسير الكامل للآية';
 
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
     ScaffoldMessenger.of(context).showSnackBar(
@@ -425,7 +399,7 @@ class _MushafWahyScreenState extends State<MushafWahyScreen> {
             Text('الكلمة: ${word.text} (${word.surahName} - آية ${_toArabicDigits(word.ayahNumber)})',
                 style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
             const SizedBox(height: 4),
-            Text('المعنى: $meaningText', style: const TextStyle(fontSize: 14)),
+            Text('المعنى: $meaning', style: const TextStyle(fontSize: 14)),
           ],
         ),
         action: SnackBarAction(
@@ -439,25 +413,43 @@ class _MushafWahyScreenState extends State<MushafWahyScreen> {
 
   void _showAyahBottomSheet(QuranWordItem word) {
     String tafsirText = 'جاري جلب التفسير...';
+    bool startedFetch = false;
+
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
       builder: (ctx) => StatefulBuilder(
         builder: (c, setModalState) {
-          if (tafsirText == 'جاري جلب التفسير...') {
-            http
-                .get(Uri.parse('https://api.alquran.cloud/v1/ayah/${word.verseKey}/$_selectedTafsir'))
-                .then((res) {
+          Future<void> loadTafsirOfflineFirst() async {
+            final dir = await getApplicationDocumentsDirectory();
+            final localFile = File('${dir.path}/tafsir_$_selectedTafsir.json');
+            if (await localFile.exists()) {
+              try {
+                final map = jsonDecode(await localFile.readAsString()) as Map<String, dynamic>;
+                final text = map[word.verseKey];
+                if (text != null && text.toString().isNotEmpty) {
+                  setModalState(() => tafsirText = text.toString());
+                  return;
+                }
+              } catch (_) {}
+            }
+            try {
+              final res = await http.get(Uri.parse('https://api.alquran.cloud/v1/ayah/${word.verseKey}/$_selectedTafsir'));
               if (res.statusCode == 200) {
                 final data = jsonDecode(res.body);
                 setModalState(() => tafsirText = data['data']['text'] ?? 'لا يتوفر نص للتفسير.');
               } else {
-                setModalState(() => tafsirText = 'تعذر جلب التفسير. تأكد من الإنترنت.');
+                setModalState(() => tafsirText = 'تعذر جلب التفسير. حمّل التفسير من المكتبة ليعمل بدون إنترنت.');
               }
-            }).catchError((_) {
-              setModalState(() => tafsirText = 'تعذر الاتصال لجلب التفسير.');
-            });
+            } catch (_) {
+              setModalState(() => tafsirText = 'أنت غير متصل بالإنترنت. حمّل التفسير من تبويب (المكتبة) لقراءته بدون اتصال.');
+            }
+          }
+
+          if (!startedFetch) {
+            startedFetch = true;
+            loadTafsirOfflineFirst();
           }
 
           final fullVerseText = _pageLines
@@ -552,6 +544,8 @@ class _MushafWahyScreenState extends State<MushafWahyScreen> {
                         items: const [
                           DropdownMenuItem(value: 'ar.muyassar', child: Text('التفسير الميسر')),
                           DropdownMenuItem(value: 'ar.jalalayn', child: Text('تفسير الجلالين')),
+                          DropdownMenuItem(value: 'ar.ibnkathir', child: Text('تفسير ابن كثير')),
+                          DropdownMenuItem(value: 'ar.saadi', child: Text('تفسير السعدي')),
                         ],
                         onChanged: (v) {
                           if (v != null) {
@@ -559,6 +553,7 @@ class _MushafWahyScreenState extends State<MushafWahyScreen> {
                               _selectedTafsir = v;
                               tafsirText = 'جاري جلب التفسير...';
                             });
+                            loadTafsirOfflineFirst();
                           }
                         },
                       ),
@@ -586,27 +581,19 @@ class _MushafWahyScreenState extends State<MushafWahyScreen> {
           height: MediaQuery.of(context).size.height * 0.78,
           child: Column(
             children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    const Text('فهرس المصحف الشريف', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                    TextButton.icon(
-                      icon: const Icon(Icons.bookmark, color: Colors.red),
-                      label: Text('آخر قراءة (ص $_bookmarkPage)'),
-                      onPressed: () {
-                        Navigator.pop(c);
-                        _loadPage(_bookmarkPage);
-                      },
-                    ),
-                  ],
-                ),
+              ListTile(
+                leading: const Icon(Icons.bookmark, color: Colors.red),
+                title: const Text('الانتقال إلى آخر قراءة (الفاصل)', style: TextStyle(fontWeight: FontWeight.bold)),
+                subtitle: Text('صفحة ${_toArabicDigits(_bookmarkPage)} (آية $_bookmarkVerse)'),
+                onTap: () {
+                  Navigator.pop(c);
+                  _loadPage(_bookmarkPage);
+                },
               ),
               const TabBar(
                 tabs: [
-                  Tab(text: 'السور (114)'),
-                  Tab(text: 'الأجزاء (30)'),
+                  Tab(text: 'فهرس السور (١١٤)'),
+                  Tab(text: 'الأجزاء (٣٠)'),
                 ],
               ),
               Expanded(
@@ -620,33 +607,36 @@ class _MushafWahyScreenState extends State<MushafWahyScreen> {
                         return ListTile(
                           leading: CircleAvatar(
                             radius: 16,
-                            child: Text('${s['n']}', style: const TextStyle(fontSize: 12)),
+                            child: Text(_toArabicDigits(s['n']), style: const TextStyle(fontSize: 12)),
                           ),
                           title: Text('سورة ${s['name']}', style: const TextStyle(fontWeight: FontWeight.bold)),
-                          trailing: Text('صفحة ${s['page']}'),
+                          subtitle: Text(s['type']),
+                          trailing: Text('صفحة ${_toArabicDigits(s['p'])}',
+                              style: TextStyle(color: Theme.of(context).primaryColor, fontWeight: FontWeight.bold)),
                           onTap: () {
                             Navigator.pop(c);
-                            _loadPage(s['page']);
+                            _loadPage(s['p']);
                           },
                         );
                       },
                     ),
                     ListView.separated(
-                      itemCount: 30,
+                      itemCount: QuranIndexData.juzStartPages.length,
                       separatorBuilder: (_, __) => const Divider(height: 1),
                       itemBuilder: (_, i) {
-                        final startPage = QuranIndexData.juzStartPages[i];
+                        final jNum = i + 1;
+                        final pNum = QuranIndexData.juzStartPages[i];
                         return ListTile(
                           leading: CircleAvatar(
                             radius: 16,
-                            child: Text('${i + 1}', style: const TextStyle(fontSize: 12)),
+                            child: Text(_toArabicDigits(jNum), style: const TextStyle(fontSize: 12)),
                           ),
-                          title: Text('الجزء ${_toArabicDigits(i + 1)}',
-                              style: const TextStyle(fontWeight: FontWeight.bold)),
-                          trailing: Text('يبدأ صفحة $startPage'),
+                          title: Text('الجزء ${_toArabicDigits(jNum)}', style: const TextStyle(fontWeight: FontWeight.bold)),
+                          trailing: Text('صفحة ${_toArabicDigits(pNum)}',
+                              style: TextStyle(color: Theme.of(context).primaryColor, fontWeight: FontWeight.bold)),
                           onTap: () {
                             Navigator.pop(c);
-                            _loadPage(startPage);
+                            _loadPage(pNum);
                           },
                         );
                       },
@@ -661,34 +651,29 @@ class _MushafWahyScreenState extends State<MushafWahyScreen> {
     );
   }
 
-  Widget _buildSurahOrnamentHeader(String surahName, int surahNum) {
-    return Column(
-      children: [
-        Container(
-          width: double.infinity,
-          margin: const EdgeInsets.symmetric(vertical: 4),
-          padding: const EdgeInsets.symmetric(vertical: 4),
-          decoration: BoxDecoration(
-            color: Theme.of(context).primaryColor.withOpacity(0.12),
-            border: Border.all(color: Theme.of(context).primaryColor, width: 1.5),
-            borderRadius: BorderRadius.circular(8),
-          ),
-          child: Text(
+  Widget _buildSurahHeaderBanner(String surahName, int surahNumber) {
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.symmetric(vertical: 4),
+      padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 12),
+      decoration: BoxDecoration(
+        color: Theme.of(context).primaryColor.withOpacity(0.12),
+        border: Border.all(color: Theme.of(context).primaryColor, width: 1.5),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Column(
+        children: [
+          Text(
             surahName,
-            textAlign: TextAlign.center,
-            style: GoogleFonts.amiri(fontSize: 19, fontWeight: FontWeight.bold),
+            style: GoogleFonts.amiri(fontSize: 19, fontWeight: FontWeight.bold, color: Theme.of(context).primaryColor),
           ),
-        ),
-        if (surahNum != 1 && surahNum != 9)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 4),
-            child: Text(
-              'بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ',
-              textAlign: TextAlign.center,
+          if (surahNumber != 1 && surahNumber != 9)
+            Text(
+              'بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ',
               style: GoogleFonts.amiri(fontSize: 18, fontWeight: FontWeight.w600),
             ),
-          ),
-      ],
+        ],
+      ),
     );
   }
 
@@ -697,6 +682,7 @@ class _MushafWahyScreenState extends State<MushafWahyScreen> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final textColor = isDark ? const Color(0xFFEAE6DF) : const Color(0xFF1C1B18);
     final frameColor = Theme.of(context).primaryColor.withOpacity(0.35);
+    final isHafsUthmani = (_editionsConfig[widget.edition]?['isHafs'] ?? 'true') == 'true';
 
     final firstWord = _pageLines.isNotEmpty && _pageLines.first.isNotEmpty ? _pageLines.first.first : null;
     final headerSurah = firstWord?.surahName ?? 'القرآن الكريم';
@@ -735,18 +721,19 @@ class _MushafWahyScreenState extends State<MushafWahyScreen> {
                       Text(headerJuz, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
                       Row(
                         children: [
-                          IconButton(
-                            icon: Icon(
-                              Icons.palette,
-                              color: _tajweedEnabled ? Colors.green.shade700 : Colors.grey,
+                          if (isHafsUthmani)
+                            IconButton(
+                              icon: Icon(
+                                Icons.palette,
+                                color: _tajweedEnabled ? Colors.green.shade700 : Colors.grey,
+                              ),
+                              tooltip: 'تفعيل/إيقاف التجويد المرمّز',
+                              onPressed: () async {
+                                final next = !_tajweedEnabled;
+                                await AppStorage.setTajweedEnabled(next);
+                                setState(() => _tajweedEnabled = next);
+                              },
                             ),
-                            tooltip: 'التجويد الملون المعتمد',
-                            onPressed: () async {
-                              final next = !_tajweedEnabled;
-                              await AppStorage.setTajweedEnabled(next);
-                              setState(() => _tajweedEnabled = next);
-                            },
-                          ),
                           IconButton(
                             icon: const Icon(Icons.bookmark, color: Colors.red),
                             tooltip: 'آخر قراءة (صفحة $_bookmarkPage)',
@@ -779,7 +766,7 @@ class _MushafWahyScreenState extends State<MushafWahyScreen> {
                           )
                         : Container(
                             margin: const EdgeInsets.all(10),
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                             decoration: BoxDecoration(
                               border: Border.all(color: frameColor, width: 2),
                               borderRadius: BorderRadius.circular(14),
@@ -792,26 +779,36 @@ class _MushafWahyScreenState extends State<MushafWahyScreen> {
                                   children: _pageLines.map((line) {
                                     final startsNewSurah = line.isNotEmpty &&
                                         line.first.ayahNumber == 1 &&
-                                        line.first ==
-                                            _pageLines
-                                                .expand((e) => e)
-                                                .firstWhere((w) => w.surahNumber == line.first.surahNumber);
-
-                                    final List<InlineSpan> lineSpans = [];
-                                    for (final w in line) {
-                                      lineSpans.addAll(_buildAuthenticTajweedSpans(w, textColor));
-                                    }
+                                        line.first.verseKey.endsWith(':1') &&
+                                        line.first == _pageLines.expand((l) => l).firstWhere((w) => w.surahNumber == line.first.surahNumber);
 
                                     return Column(
                                       children: [
                                         if (startsNewSurah)
-                                          _buildSurahOrnamentHeader(line.first.surahName, line.first.surahNumber),
+                                          _buildSurahHeaderBanner(line.first.surahName, line.first.surahNumber),
                                         RichText(
                                           textAlign: TextAlign.justify,
                                           textDirection: TextDirection.rtl,
                                           text: TextSpan(
-                                            style: GoogleFonts.amiri(fontSize: _fontSize, height: 1.82, color: textColor),
-                                            children: lineSpans,
+                                            style: GoogleFonts.amiri(fontSize: _fontSize, height: 1.85, color: textColor),
+                                            children: line.map((w) {
+                                              final isBookmarked =
+                                                  w.verseKey == _bookmarkVerse && _currentPage == _bookmarkPage;
+                                              final isPlayingThis = w.verseKey == _playingVerseKey;
+
+                                              return TextSpan(
+                                                children: _buildTajweedSpans(w, textColor),
+                                                style: TextStyle(
+                                                  backgroundColor: isPlayingThis
+                                                      ? Theme.of(context).primaryColor.withOpacity(0.18)
+                                                      : isBookmarked
+                                                          ? Colors.red.withOpacity(0.12)
+                                                          : Colors.transparent,
+                                                ),
+                                                recognizer: TapGestureRecognizer()
+                                                  ..onTap = () => _showWordMeaningCard(w),
+                                              );
+                                            }).toList(),
                                           ),
                                         ),
                                       ],
@@ -823,16 +820,16 @@ class _MushafWahyScreenState extends State<MushafWahyScreen> {
                           ),
               ),
 
-              if (!_fullScreenReading && _tajweedEnabled)
+              if (!_fullScreenReading && _tajweedEnabled && isHafsUthmani)
                 const Padding(
                   padding: EdgeInsets.only(bottom: 2),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Text('• مد لازم ', style: TextStyle(color: Color(0xFF9E1B1B), fontSize: 10, fontWeight: FontWeight.bold)),
-                      Text('• مد واجب/جائز ', style: TextStyle(color: Color(0xFFD32F2F), fontSize: 10, fontWeight: FontWeight.bold)),
-                      Text('• غنة/إخفاء ', style: TextStyle(color: Color(0xFF1B6E32), fontSize: 10, fontWeight: FontWeight.bold)),
-                      Text('• قلقلة', style: TextStyle(color: Color(0xFF0D47A1), fontSize: 10, fontWeight: FontWeight.bold)),
+                      Text('• مدود ', style: TextStyle(color: Color(0xFFB71C1C), fontSize: 11, fontWeight: FontWeight.bold)),
+                      Text('• غنة وإدغام وإخفاء ', style: TextStyle(color: Color(0xFF1B5E20), fontSize: 11, fontWeight: FontWeight.bold)),
+                      Text('• قلقلة ', style: TextStyle(color: Color(0xFF0D47A1), fontSize: 11, fontWeight: FontWeight.bold)),
+                      Text('• لا يُنطق', style: TextStyle(color: Colors.grey, fontSize: 11, fontWeight: FontWeight.bold)),
                     ],
                   ),
                 ),
