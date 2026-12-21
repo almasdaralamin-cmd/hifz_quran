@@ -31,14 +31,14 @@ class MushafWahyScreen extends StatefulWidget {
 
 class _MushafWahyScreenState extends State<MushafWahyScreen> {
   final Map<String, Map<String, String>> _editionsConfig = {
-    'مصحف المدينة النبوية (حفص - الأساسي)': {'id': 'hafs_madinah_v2', 'api': 'quran-uthmani'},
-    'مصحف الأزهر الشريف (حفص)': {'id': 'hafs_azhar_v2', 'api': 'quran-uthmani'},
-    'مصحف حفص (إملائي مبسط)': {'id': 'hafs_simple_v2', 'api': 'quran-simple'},
-    'مصحف قالون عن نافع (الأوقاف الليبية)': {'id': 'qaloon_ly_v2', 'api': 'ar.qaloon'},
-    'مصحف ورش عن نافع': {'id': 'warsh_v2', 'api': 'ar.warsh'},
-    'مصحف الدوري عن أبي عمرو': {'id': 'doori_v2', 'api': 'ar.doori'},
-    'مصحف السوسي عن أبي عمرو': {'id': 'soosi_v2', 'api': 'ar.soosi'},
-    'مصحف شعبة عن عاصم': {'id': 'shubah_v2', 'api': 'ar.shubah'},
+    'مصحف المدينة النبوية (حفص - الأساسي)': {'id': 'hafs_madinah_v3', 'api': 'quran-uthmani', 'isHafs': 'true'},
+    'مصحف الأزهر الشريف (حفص)': {'id': 'hafs_azhar_v3', 'api': 'quran-uthmani', 'isHafs': 'true'},
+    'مصحف حفص (إملائي مبسط)': {'id': 'hafs_simple_v3', 'api': 'quran-simple', 'isHafs': 'false'},
+    'مصحف قالون عن نافع (الأوقاف الليبية)': {'id': 'qaloon_ly_v3', 'api': 'ar.qaloon', 'isHafs': 'false'},
+    'مصحف ورش عن نافع': {'id': 'warsh_v3', 'api': 'ar.warsh', 'isHafs': 'false'},
+    'مصحف الدوري عن أبي عمرو': {'id': 'doori_v3', 'api': 'ar.doori', 'isHafs': 'false'},
+    'مصحف السوسي عن أبي عمرو': {'id': 'soosi_v3', 'api': 'ar.soosi', 'isHafs': 'false'},
+    'مصحف شعبة عن عاصم': {'id': 'shubah_v3', 'api': 'ar.shubah', 'isHafs': 'false'},
   };
 
   late int _currentPage;
@@ -58,7 +58,6 @@ class _MushafWahyScreenState extends State<MushafWahyScreen> {
   String? _playingVerseKey;
   int _repeatCount = 1;
   int _currentRepeat = 0;
-  final String _reciterFolder = 'Husary_Muallim_128kbps';
 
   @override
   void initState() {
@@ -79,6 +78,15 @@ class _MushafWahyScreenState extends State<MushafWahyScreen> {
         });
       }
     });
+  }
+
+  String get _activeReciterFolder {
+    if (widget.edition.contains('قالون')) {
+      return 'Ad-Dukali_Muhammad_Al-Alam_128kbps';
+    } else if (widget.edition.contains('ورش')) {
+      return 'Yasser_Ad-Dussary_128kbps';
+    }
+    return 'Husary_Muallim_128kbps';
   }
 
   Future<void> _initSettings() async {
@@ -115,7 +123,6 @@ class _MushafWahyScreenState extends State<MushafWahyScreen> {
     return n.toString().split('').map((c) => digits[int.parse(c)]).join();
   }
 
-  // محلل التجويد الحقيقي المعتمد على الترميز القياسي لقاعدة بيانات التجويد (quran-tajweed)
   List<InlineSpan> _buildAuthenticTajweedSpans(QuranWordItem word, Color defaultColor) {
     if (word.isEnd) {
       return [
@@ -179,24 +186,24 @@ class _MushafWahyScreenState extends State<MushafWahyScreen> {
     switch (code) {
       case 'm':
       case 'o':
-        return const Color(0xFF9E1B1B); // المد اللازم والعارض
+        return const Color(0xFF9E1B1B);
       case 'p':
       case 'n':
-        return const Color(0xFFD32F2F); // المد الواجب والجائز
+        return const Color(0xFFD32F2F);
       case 'g':
       case 'f':
       case 'i':
       case 'c':
       case 'w':
-        return const Color(0xFF1B6E32); // الغنة والإخفاء والإدغام بغنة والإقلاب
+        return const Color(0xFF1B6E32);
       case 'q':
-        return const Color(0xFF0D47A1); // القلقلة
+        return const Color(0xFF0D47A1);
       case 'h':
       case 'l':
       case 's':
       case 'u':
       case 'a':
-        return Colors.grey.shade500; // همزة الوصل واللام الشمسية والحروف غير المنطوقة
+        return Colors.grey.shade500;
       default:
         return defaultColor;
     }
@@ -210,7 +217,7 @@ class _MushafWahyScreenState extends State<MushafWahyScreen> {
     });
     widget.onPageChanged(page);
 
-    final cfg = _editionsConfig[widget.edition] ?? {'id': 'hafs_madinah_v2', 'api': 'quran-uthmani'};
+    final cfg = _editionsConfig[widget.edition] ?? {'id': 'hafs_madinah_v3', 'api': 'quran-uthmani', 'isHafs': 'true'};
     final dir = await getApplicationDocumentsDirectory();
     final file = File('${dir.path}/wahy_${cfg['id']}_p$page.json');
 
@@ -228,85 +235,144 @@ class _MushafWahyScreenState extends State<MushafWahyScreen> {
     }
 
     try {
-      // 1. جلب التخطيط الحقيقي لأسطر مصحف المدينة + معاني الكلمات من Quran.com API v4
-      final quranComUrl = Uri.parse(
-          'https://api.quran.com/api/v4/verses/by_page/$page?language=ar&words=true&word_fields=text_uthmani,line_number&translation_fields=text');
-      // 2. جلب نص التجويد المرمز رسمياً من AlQuran Cloud
-      final tajweedUrl = Uri.parse('https://api.alquran.cloud/v1/page/$page/quran-tajweed');
+      final isHafsUthmani = cfg['isHafs'] == 'true';
 
-      final responses = await Future.wait([
-        http.get(quranComUrl).timeout(const Duration(seconds: 15)),
-        http.get(tajweedUrl).timeout(const Duration(seconds: 15)),
-      ]);
+      if (isHafsUthmani) {
+        // 1. رواية حفص (المدينة والأزهر): أسطر مصحف المدينة الحقيقية + معاني عربية + التجويد المرمز
+        final quranComUrl = Uri.parse(
+            'https://api.quran.com/api/v4/verses/by_page/$page?language=ar&word_translation_language=ar&words=true&word_fields=text_uthmani,line_number&translation_fields=text');
+        final tajweedUrl = Uri.parse('https://api.alquran.cloud/v1/page/$page/quran-tajweed');
 
-      if (responses[0].statusCode == 200) {
-        final vData = jsonDecode(responses[0].body)['verses'] as List<dynamic>;
+        final responses = await Future.wait([
+          http.get(quranComUrl).timeout(const Duration(seconds: 15)),
+          http.get(tajweedUrl).timeout(const Duration(seconds: 15)),
+        ]);
 
-        // خريطة لربط كل آية بكلماتها المرمزة بالتجويد
-        final Map<String, List<String>> tajweedTokensByVerse = {};
-        if (responses[1].statusCode == 200) {
-          final tAyahs = jsonDecode(responses[1].body)['data']['ayahs'] as List<dynamic>;
-          for (final ta in tAyahs) {
-            final vKey = '${ta['surah']['number']}:${ta['numberInSurah']}';
-            final rawTokens = (ta['text'] ?? '').toString().trim().split(RegExp(r'\s+'));
-            tajweedTokensByVerse[vKey] = rawTokens;
-          }
-        }
+        if (responses[0].statusCode == 200) {
+          final vData = jsonDecode(responses[0].body)['verses'] as List<dynamic>;
+          final Map<String, List<String>> tajweedTokensByVerse = {};
 
-        final Map<int, List<QuranWordItem>> linesMap = {};
-        for (final v in vData) {
-          final vKey = v['verse_key'] as String;
-          final parts = vKey.split(':');
-          final sNum = int.parse(parts[0]);
-          final aNum = int.parse(parts[1]);
-          final juz = v['juz_number'] ?? 1;
-          final sName = QuranIndexData.surahs.firstWhere((s) => s['n'] == sNum, orElse: () => {'name': ''})['name'];
-
-          final wordsList = v['words'] as List<dynamic>;
-          final tjList = tajweedTokensByVerse[vKey] ?? [];
-          int wordIndexInVerse = 0;
-
-          for (final w in wordsList) {
-            final lineNum = (w['line_number'] ?? 1) as int;
-            final charType = w['char_type_name'] ?? 'word';
-            final textUthmani = w['text_uthmani'] ?? '';
-            final meaning = (w['translation'] != null) ? (w['translation']['text'] ?? '') : '';
-
-            String tjRaw = '';
-            if (charType == 'word' && wordIndexInVerse < tjList.length) {
-              tjRaw = tjList[wordIndexInVerse];
-              wordIndexInVerse++;
+          if (responses[1].statusCode == 200) {
+            final tAyahs = jsonDecode(responses[1].body)['data']['ayahs'] as List<dynamic>;
+            for (final ta in tAyahs) {
+              final vKey = '${ta['surah']['number']}:${ta['numberInSurah']}';
+              final rawTokens = (ta['text'] ?? '').toString().trim().split(RegExp(r'\s+'));
+              tajweedTokensByVerse[vKey] = rawTokens;
             }
-
-            linesMap.putIfAbsent(lineNum, () => []);
-            linesMap[lineNum]!.add(QuranWordItem(
-              text: charType == 'end' ? '﴿${_toArabicDigits(aNum)}﴾' : textUthmani,
-              tajweedRaw: tjRaw,
-              wordMeaning: meaning,
-              verseKey: vKey,
-              surahNumber: sNum,
-              surahName: 'سورة $sName',
-              ayahNumber: aNum,
-              juz: juz,
-              lineNumber: lineNum,
-              isEnd: charType == 'end',
-            ));
           }
-        }
 
-        final sortedLineKeys = linesMap.keys.toList()..sort();
-        final List<List<QuranWordItem>> orderedLines = sortedLineKeys.map((k) => linesMap[k]!).toList();
+          final Map<int, List<QuranWordItem>> linesMap = {};
+          for (final v in vData) {
+            final vKey = v['verse_key'] as String;
+            final parts = vKey.split(':');
+            final sNum = int.parse(parts[0]);
+            final aNum = int.parse(parts[1]);
+            final juz = v['juz_number'] ?? 1;
+            final sName = QuranIndexData.surahs.firstWhere((s) => s['n'] == sNum, orElse: () => {'name': ''})['name'];
 
-        await file.writeAsString(jsonEncode(orderedLines.map((l) => l.map((w) => w.toJson()).toList()).toList()));
-        if (mounted) {
-          setState(() {
-            _pageLines = orderedLines;
-            _loading = false;
-          });
+            final wordsList = v['words'] as List<dynamic>;
+            final tjList = tajweedTokensByVerse[vKey] ?? [];
+            final actualWordCount = wordsList.where((w) => (w['char_type_name'] ?? 'word') == 'word').length;
+            final countsMatch = actualWordCount == tjList.length;
+            int wordIndexInVerse = 0;
+
+            for (final w in wordsList) {
+              final lineNum = (w['line_number'] ?? 1) as int;
+              final charType = w['char_type_name'] ?? 'word';
+              final textUthmani = w['text_uthmani'] ?? '';
+              final meaning = (w['translation'] != null) ? (w['translation']['text'] ?? '') : '';
+
+              String tjRaw = '';
+              if (charType == 'word') {
+                if (countsMatch && wordIndexInVerse < tjList.length) {
+                  tjRaw = tjList[wordIndexInVerse];
+                }
+                wordIndexInVerse++;
+              }
+
+              linesMap.putIfAbsent(lineNum, () => []);
+              linesMap[lineNum]!.add(QuranWordItem(
+                text: charType == 'end' ? '﴿${_toArabicDigits(aNum)}﴾' : textUthmani,
+                tajweedRaw: tjRaw,
+                wordMeaning: meaning,
+                verseKey: vKey,
+                surahNumber: sNum,
+                surahName: 'سورة $sName',
+                ayahNumber: aNum,
+                juz: juz,
+                lineNumber: lineNum,
+                isEnd: charType == 'end',
+              ));
+            }
+          }
+
+          final sortedLineKeys = linesMap.keys.toList()..sort();
+          final List<List<QuranWordItem>> orderedLines = sortedLineKeys.map((k) => linesMap[k]!).toList();
+
+          await file.writeAsString(jsonEncode(orderedLines.map((l) => l.map((w) => w.toJson()).toList()).toList()));
+          if (mounted) {
+            setState(() {
+              _pageLines = orderedLines;
+              _loading = false;
+            });
+          }
+          return;
         }
       } else {
-        throw Exception('HTTP Error');
+        // 2. رواية قالون عن نافع وورش والدوري والسوسي وشعبة: جلب النص الأصيل للرواية من AlQuran Cloud
+        final res = await http
+            .get(Uri.parse('https://api.alquran.cloud/v1/page/$page/${cfg['api']}'))
+            .timeout(const Duration(seconds: 15));
+        if (res.statusCode == 200) {
+          final ayahs = jsonDecode(res.body)['data']['ayahs'] as List<dynamic>;
+          final List<QuranWordItem> allWords = [];
+          for (final a in ayahs) {
+            final sNum = a['surah']['number'];
+            final sName = a['surah']['name'];
+            final aNum = a['numberInSurah'];
+            final juz = a['juz'] ?? 1;
+            final vKey = '$sNum:$aNum';
+            for (final t in (a['text'] ?? '').toString().trim().split(RegExp(r'\s+'))) {
+              if (t.isNotEmpty) {
+                allWords.add(QuranWordItem(
+                  text: t,
+                  verseKey: vKey,
+                  surahNumber: sNum,
+                  surahName: sName,
+                  ayahNumber: aNum,
+                  juz: juz,
+                  isEnd: false,
+                ));
+              }
+            }
+            allWords.add(QuranWordItem(
+              text: '﴿${_toArabicDigits(aNum)}﴾',
+              verseKey: vKey,
+              surahNumber: sNum,
+              surahName: sName,
+              ayahNumber: aNum,
+              juz: juz,
+              isEnd: true,
+            ));
+          }
+
+          final List<List<QuranWordItem>> lines = [];
+          final perLine = (allWords.length / 15).ceil().clamp(1, 18);
+          for (int i = 0; i < allWords.length; i += perLine) {
+            lines.add(allWords.sublist(i, (i + perLine).clamp(0, allWords.length)));
+          }
+
+          await file.writeAsString(jsonEncode(lines.map((l) => l.map((w) => w.toJson()).toList()).toList()));
+          if (mounted) {
+            setState(() {
+              _pageLines = lines;
+              _loading = false;
+            });
+          }
+          return;
+        }
       }
+      throw Exception('Failed to load page');
     } catch (_) {
       if (mounted) {
         setState(() {
@@ -322,7 +388,8 @@ class _MushafWahyScreenState extends State<MushafWahyScreen> {
     final parts = verseKey.split(':');
     final fileName = '${parts[0].padLeft(3, '0')}${parts[1].padLeft(3, '0')}.mp3';
     final dir = await getApplicationDocumentsDirectory();
-    final localFile = File('${dir.path}/${_reciterFolder}_$fileName');
+    final folder = _activeReciterFolder;
+    final localFile = File('${dir.path}/${folder}_$fileName');
 
     setState(() {
       _isPlaying = true;
@@ -332,7 +399,7 @@ class _MushafWahyScreenState extends State<MushafWahyScreen> {
     if (await localFile.exists()) {
       await _player.play(DeviceFileSource(localFile.path));
     } else {
-      final url = 'https://everyayah.com/data/$_reciterFolder/$fileName';
+      final url = 'https://everyayah.com/data/$folder/$fileName';
       await _player.play(UrlSource(url));
       http.get(Uri.parse(url)).then((r) {
         if (r.statusCode == 200) localFile.writeAsBytes(r.bodyBytes);
@@ -343,7 +410,7 @@ class _MushafWahyScreenState extends State<MushafWahyScreen> {
   void _showWordMeaningCard(QuranWordItem word) {
     final meaningText = word.wordMeaning.isNotEmpty
         ? word.wordMeaning
-        : 'اضغط على "التفسير والخيارات" لعرض التفسير الكامل للآية';
+        : 'اضغط على "التفسير والخيارات" لعرض التفسير الميسر للآية';
 
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
     ScaffoldMessenger.of(context).showSnackBar(
@@ -508,7 +575,6 @@ class _MushafWahyScreenState extends State<MushafWahyScreen> {
     );
   }
 
-  // فهرس السور الـ 114 والأجزاء الـ 30 والانتقال السريع
   void _openFullIndexSheet() {
     showModalBottomSheet(
       context: context,
@@ -805,7 +871,7 @@ class _MushafWahyScreenState extends State<MushafWahyScreen> {
                         onPressed: _currentPage < 604 ? () => _loadPage(_currentPage + 1) : null,
                       ),
                       Text(
-                        'صفحة ${_toArabicDigits(_currentPage)} • اضغط على الكلمة لمعناها',
+                        'صفحة ${_toArabicDigits(_currentPage)} • ${widget.edition.split('(').first.trim()}',
                         style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
                       ),
                       IconButton(
