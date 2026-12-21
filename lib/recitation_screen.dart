@@ -26,6 +26,7 @@ class RecitationTarteelScreen extends StatefulWidget {
 }
 
 class _RecitationTarteelScreenState extends State<RecitationTarteelScreen> {
+  late int _activeRecitePage;
   List<QuranWordItem> _words = [];
   bool _loading = true;
   bool _reciting = false;
@@ -41,6 +42,7 @@ class _RecitationTarteelScreenState extends State<RecitationTarteelScreen> {
   @override
   void initState() {
     super.initState();
+    _activeRecitePage = widget.page;
     _initData();
   }
 
@@ -49,6 +51,7 @@ class _RecitationTarteelScreenState extends State<RecitationTarteelScreen> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.page != widget.page || oldWidget.edition != widget.edition) {
       _stopRecitation();
+      _activeRecitePage = widget.page;
       _loadPageWords();
     }
   }
@@ -93,11 +96,20 @@ class _RecitationTarteelScreenState extends State<RecitationTarteelScreen> {
     return false;
   }
 
-  Future<void> _loadPageWords() async {
+  String _getApiForEdition(String ed) {
+    if (ed.contains('قالون')) return 'ar.qaloon';
+    if (ed.contains('ورش')) return 'ar.warsh';
+    if (ed.contains('الدوري')) return 'ar.doori';
+    if (ed.contains('السوسي')) return 'ar.soosi';
+    if (ed.contains('شعبة')) return 'ar.shubah';
+    return 'quran-uthmani';
+  }
+
+  Future<void> _loadPageWords({bool keepReciting = false}) async {
     setState(() => _loading = true);
-    final apiEd = widget.edition.contains('قالون') ? 'ar.qaloon' : 'quran-uthmani';
+    final apiEd = _getApiForEdition(widget.edition);
     try {
-      final res = await http.get(Uri.parse('https://api.alquran.cloud/v1/page/${widget.page}/$apiEd'));
+      final res = await http.get(Uri.parse('https://api.alquran.cloud/v1/page/$_activeRecitePage/$apiEd'));
       if (res.statusCode == 200) {
         final ayahs = jsonDecode(res.body)['data']['ayahs'] as List<dynamic>;
         final List<QuranWordItem> loaded = [];
@@ -137,6 +149,9 @@ class _RecitationTarteelScreenState extends State<RecitationTarteelScreen> {
             _hintedIndices.clear();
             _loading = false;
           });
+          if (keepReciting && _reciting) {
+            _recordLoop();
+          }
         }
       }
     } catch (_) {
@@ -155,13 +170,22 @@ class _RecitationTarteelScreenState extends State<RecitationTarteelScreen> {
         surahName: w.surahName,
         ayahNumber: w.ayahNumber,
         missedWord: w.text,
-        page: widget.page,
+        page: _activeRecitePage,
       ));
       setState(() {
         _hintedIndices.add(_revealed);
         _revealed++;
       });
       await _loadPastMistakes();
+    }
+  }
+
+  Future<void> _saveCurrentPageStats() async {
+    if (_revealed > 0) {
+      final attempted = _words.take(_revealed).where((w) => !w.isEnd).length;
+      final errors = _wrongIndices.length + _hintedIndices.length;
+      final correct = (attempted - errors).clamp(0, attempted);
+      await AppStorage.updateDailyStats(correctWords: correct, totalAttempted: attempted);
     }
   }
 
@@ -193,12 +217,7 @@ class _RecitationTarteelScreenState extends State<RecitationTarteelScreen> {
       final path = await _rec.stop();
       if (path != null && File(path).existsSync()) File(path).deleteSync();
     }
-    if (_revealed > 0) {
-      final attempted = _words.take(_revealed).where((w) => !w.isEnd).length;
-      final errors = _wrongIndices.length + _hintedIndices.length;
-      final correct = (attempted - errors).clamp(0, attempted);
-      await AppStorage.updateDailyStats(correctWords: correct, totalAttempted: attempted);
-    }
+    await _saveCurrentPageStats();
     if (mounted) setState(() => _reciting = false);
   }
 
@@ -208,7 +227,7 @@ class _RecitationTarteelScreenState extends State<RecitationTarteelScreen> {
     final path = '${dir.path}/tr_${DateTime.now().millisecondsSinceEpoch}.m4a';
     await _rec.start(const RecordConfig(), path: path);
 
-    _chunkTimer = Timer(const Duration(milliseconds: 4000), () async {
+    _chunkTimer = Timer(const Duration(milliseconds: 3000), () async {
       String? filePath;
       if (await _rec.isRecording()) filePath = await _rec.stop();
       if (filePath != null && _reciting) {
@@ -246,7 +265,7 @@ class _RecitationTarteelScreenState extends State<RecitationTarteelScreen> {
                   surahName: targetWord.surahName,
                   ayahNumber: targetWord.ayahNumber,
                   missedWord: targetWord.text,
-                  page: widget.page,
+                  page: _activeRecitePage,
                 ));
                 setState(() {
                   _wrongIndices.add(_revealed);
@@ -258,7 +277,7 @@ class _RecitationTarteelScreenState extends State<RecitationTarteelScreen> {
                   surahName: targetWord.surahName,
                   ayahNumber: targetWord.ayahNumber,
                   missedWord: targetWord.text,
-                  page: widget.page,
+                  page: _activeRecitePage,
                 ));
                 setState(() {
                   _wrongIndices.add(_revealed);
@@ -271,8 +290,22 @@ class _RecitationTarteelScreenState extends State<RecitationTarteelScreen> {
         } catch (_) {}
         if (f.existsSync()) f.deleteSync();
       }
+
       if (_reciting && _revealed < _words.length) {
         _recordLoop();
+      } else if (_reciting && _activeRecitePage < 604) {
+        // الانتقال التلقائي للصفحة التالية عند إتمام الصفحة الحالية
+        await _saveCurrentPageStats();
+        _activeRecitePage++;
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              duration: const Duration(seconds: 2),
+              content: Text('أحسنت! تم الانتقال تلقائياً إلى صفحة $_activeRecitePage'),
+            ),
+          );
+        }
+        await _loadPageWords(keepReciting: true);
       } else if (_reciting) {
         _stopRecitation();
       }
@@ -345,7 +378,7 @@ class _RecitationTarteelScreenState extends State<RecitationTarteelScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text('التسميع الذكي • صفحة ${widget.page}'),
+        title: Text('التسميع الذكي • صفحة $_activeRecitePage'),
         actions: [
           Badge(
             label: Text('${_pastMistakes.length}'),
@@ -373,7 +406,7 @@ class _RecitationTarteelScreenState extends State<RecitationTarteelScreen> {
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text(_reciting ? 'جاري الاستماع وتصحيح التلاوة...' : 'اضغط الميكروفون وابدأ التسميع غيباً'),
+                        Text(_reciting ? 'استمر بالقراءة (ينتقل تلقائياً للصفحة التالية)' : 'اضغط الميكروفون وابدأ التسميع غيباً'),
                         TextButton.icon(
                           onPressed: _reciting ? _giveHint : null,
                           icon: const Icon(Icons.lightbulb_outline),
